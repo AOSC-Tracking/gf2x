@@ -28,7 +28,7 @@
 # Be aware that ``make check'' from here cannot ensure that the
 # upper-level library is up-to-date.
 
-AM_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/fft -I$(top_srcdir)/fft/mpfq -I$(top_builddir)
+AM_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/fft -I$(top_builddir) -I$(top_builddir)/fft 
 AM_LDFLAGS = -no-install
 
 check_PROGRAMS=check-addmul

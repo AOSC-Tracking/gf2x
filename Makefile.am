@@ -26,7 +26,7 @@
 
 AUTOMAKE_OPTIONS=subdir-objects
 ACLOCAL_AMFLAGS=-I config --install
-AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir) -I$(top_builddir)/fft -I$(top_srcdir)/fft
+AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir) -I$(top_srcdir)/fft
 
 TAR_OPTIONS = --hard-dereference
 export TAR_OPTIONS
@@ -43,7 +43,6 @@ endif
 # gets shipped in the library) is available in gf2x-fft.h
 #
 libgf2x_la_SOURCES=gf2x.c toom.c toom128.c toom-gpl.c \
-	fft/gf2x-fft.c	\
 	fft/gf2x-fake-fft.c	\
 	fft/gf2x-ternary-fft.c	\
 	fft/gf2x-cantor-fft.c
