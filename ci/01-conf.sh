@@ -14,7 +14,6 @@ if [ "$out_of_source" ] ; then
     if ! [ "$build_tree" ] ; then
         build_tree="${TMPDIR:-/tmp}/$CI_BUILD_NAME"
         # spaces in dir names don't work, mostly because of libtool
-        # (look at gf2x/fft/libgf2x-fft.la)
         # This substitution is bash-only, but this should be fine to 
         # have in a conditional that non-bash skips over
         build_tree="${build_tree// /_}"
