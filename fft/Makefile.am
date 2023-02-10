@@ -59,134 +59,60 @@ C128gmt=$(C128gm) -DCANTOR_GM_TRUNCATE
 # check_LTLIBRARIES += libXXX.la
 # libXXX_la_SOURCES=gf2x-cantor-fft.c
 # libXXX_la_CFLAGS= $(AM_CFLAGS) $(YYY)
-# check_LTLIBRARIES += libgf2x-fft-XXX.la
-# libgf2x_fft_XXX_la_SOURCES=$(FFT_SOURCES)
-# libgf2x_fft_XXX_la_CFLAGS=$(AM_CFLAGS) $(YYY)
-# libgf2x_fft_XXX_la_LIBADD= $(top_builddir)/libgf2x.la
 # check_PROGRAMS += gf2x_fft_check_XXX
 # TESTS += gf2x_fft_check_XXX
 # gf2x_fft_check_XXX_SOURCES=gf2x_fft_check.c
 # gf2x_fft_check_XXX_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(YYY)
-# gf2x_fft_check_XXX_LDADD=libgf2x-fft-XXX.la ../libgf2x.la
+# gf2x_fft_check_XXX_LDADD=../libgf2x.la
 # 
 # EOF
 # done
 # cantor64 C64
 # cantor64nt C64nt
-# cantor64gm C64gm
-# cantor64gmt C64gmt
 # cantor128 C128
 # cantor128nt C128nt
+
+# Gao-Mateer code is apparently buggy. No time to investigate.
+# cantor64gm C64gm
+# cantor64gmt C64gmt
 # cantor128gm C128gm
 # cantor128gmt C128gmt
 
-# Gao-Mateer code is apparently buggy. No time to investigate.
-#
 check_LTLIBRARIES += libcantor64.la
 libcantor64_la_SOURCES=gf2x-cantor-fft.c
 libcantor64_la_CFLAGS= $(AM_CFLAGS) $(C64)
-check_LTLIBRARIES += libgf2x-fft-cantor64.la
-libgf2x_fft_cantor64_la_SOURCES=$(FFT_SOURCES)
-libgf2x_fft_cantor64_la_CFLAGS=$(AM_CFLAGS) $(C64)
-libgf2x_fft_cantor64_la_LIBADD= $(top_builddir)/libgf2x.la
 check_PROGRAMS += gf2x_fft_check_cantor64
 TESTS += gf2x_fft_check_cantor64
 gf2x_fft_check_cantor64_SOURCES=gf2x_fft_check.c
 gf2x_fft_check_cantor64_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C64)
-
-gf2x_fft_check_cantor64_LDADD=libgf2x-fft-cantor64.la ../libgf2x.la
+gf2x_fft_check_cantor64_LDADD=../libgf2x.la
 
 check_LTLIBRARIES += libcantor64nt.la
 libcantor64nt_la_SOURCES=gf2x-cantor-fft.c
 libcantor64nt_la_CFLAGS= $(AM_CFLAGS) $(C64nt)
-check_LTLIBRARIES += libgf2x-fft-cantor64nt.la
-libgf2x_fft_cantor64nt_la_SOURCES=$(FFT_SOURCES)
-libgf2x_fft_cantor64nt_la_CFLAGS=$(AM_CFLAGS) $(C64nt)
-libgf2x_fft_cantor64nt_la_LIBADD= $(top_builddir)/libgf2x.la
 check_PROGRAMS += gf2x_fft_check_cantor64nt
 TESTS += gf2x_fft_check_cantor64nt
 gf2x_fft_check_cantor64nt_SOURCES=gf2x_fft_check.c
 gf2x_fft_check_cantor64nt_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C64nt)
-gf2x_fft_check_cantor64nt_LDADD=libgf2x-fft-cantor64nt.la ../libgf2x.la
+gf2x_fft_check_cantor64nt_LDADD=../libgf2x.la
 
-# check_LTLIBRARIES += libcantor64gm.la
-# libcantor64gm_la_SOURCES=gf2x-cantor-fft.c
-# libcantor64gm_la_CFLAGS= $(AM_CFLAGS) $(C64gm)
-# check_LTLIBRARIES += libgf2x-fft-cantor64gm.la
-# libgf2x_fft_cantor64gm_la_SOURCES=$(FFT_SOURCES)
-# libgf2x_fft_cantor64gm_la_CFLAGS=$(AM_CFLAGS) $(C64gm)
-# libgf2x_fft_cantor64gm_la_LIBADD= $(top_builddir)/libgf2x.la
-# check_PROGRAMS += gf2x_fft_check_cantor64gm
-# TESTS += gf2x_fft_check_cantor64gm
-# gf2x_fft_check_cantor64gm_SOURCES=gf2x_fft_check.c
-# gf2x_fft_check_cantor64gm_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C64gm)
-# gf2x_fft_check_cantor64gm_LDADD=libgf2x-fft-cantor64gm.la ../libgf2x.la
-# 
-# check_LTLIBRARIES += libcantor64gmt.la
-# libcantor64gmt_la_SOURCES=gf2x-cantor-fft.c
-# libcantor64gmt_la_CFLAGS= $(AM_CFLAGS) $(C64gmt)
-# check_LTLIBRARIES += libgf2x-fft-cantor64gmt.la
-# libgf2x_fft_cantor64gmt_la_SOURCES=$(FFT_SOURCES)
-# libgf2x_fft_cantor64gmt_la_CFLAGS=$(AM_CFLAGS) $(C64gmt)
-# libgf2x_fft_cantor64gmt_la_LIBADD= $(top_builddir)/libgf2x.la
-# check_PROGRAMS += gf2x_fft_check_cantor64gmt
-# TESTS += gf2x_fft_check_cantor64gmt
-# gf2x_fft_check_cantor64gmt_SOURCES=gf2x_fft_check.c
-# gf2x_fft_check_cantor64gmt_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C64gmt)
-# gf2x_fft_check_cantor64gmt_LDADD=libgf2x-fft-cantor64gmt.la ../libgf2x.la
-# 
 check_LTLIBRARIES += libcantor128.la
 libcantor128_la_SOURCES=gf2x-cantor-fft.c
 libcantor128_la_CFLAGS= $(AM_CFLAGS) $(C128)
-check_LTLIBRARIES += libgf2x-fft-cantor128.la
-libgf2x_fft_cantor128_la_SOURCES=$(FFT_SOURCES)
-libgf2x_fft_cantor128_la_CFLAGS=$(AM_CFLAGS) $(C128)
-libgf2x_fft_cantor128_la_LIBADD= $(top_builddir)/libgf2x.la
 check_PROGRAMS += gf2x_fft_check_cantor128
 TESTS += gf2x_fft_check_cantor128
 gf2x_fft_check_cantor128_SOURCES=gf2x_fft_check.c
 gf2x_fft_check_cantor128_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C128)
-gf2x_fft_check_cantor128_LDADD=libgf2x-fft-cantor128.la ../libgf2x.la
+gf2x_fft_check_cantor128_LDADD=../libgf2x.la
 
 check_LTLIBRARIES += libcantor128nt.la
 libcantor128nt_la_SOURCES=gf2x-cantor-fft.c
 libcantor128nt_la_CFLAGS= $(AM_CFLAGS) $(C128nt)
-check_LTLIBRARIES += libgf2x-fft-cantor128nt.la
-libgf2x_fft_cantor128nt_la_SOURCES=$(FFT_SOURCES)
-libgf2x_fft_cantor128nt_la_CFLAGS=$(AM_CFLAGS) $(C128nt)
-libgf2x_fft_cantor128nt_la_LIBADD= $(top_builddir)/libgf2x.la
 check_PROGRAMS += gf2x_fft_check_cantor128nt
 TESTS += gf2x_fft_check_cantor128nt
 gf2x_fft_check_cantor128nt_SOURCES=gf2x_fft_check.c
 gf2x_fft_check_cantor128nt_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C128nt)
-gf2x_fft_check_cantor128nt_LDADD=libgf2x-fft-cantor128nt.la ../libgf2x.la
-# 
-# check_LTLIBRARIES += libcantor128gm.la
-# libcantor128gm_la_SOURCES=gf2x-cantor-fft.c
-# libcantor128gm_la_CFLAGS= $(AM_CFLAGS) $(C128gm)
-# check_LTLIBRARIES += libgf2x-fft-cantor128gm.la
-# libgf2x_fft_cantor128gm_la_SOURCES=$(FFT_SOURCES)
-# libgf2x_fft_cantor128gm_la_CFLAGS=$(AM_CFLAGS) $(C128gm)
-# libgf2x_fft_cantor128gm_la_LIBADD= $(top_builddir)/libgf2x.la
-# check_PROGRAMS += gf2x_fft_check_cantor128gm
-# TESTS += gf2x_fft_check_cantor128gm
-# gf2x_fft_check_cantor128gm_SOURCES=gf2x_fft_check.c
-# gf2x_fft_check_cantor128gm_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C128gm)
-# gf2x_fft_check_cantor128gm_LDADD=libgf2x-fft-cantor128gm.la ../libgf2x.la
-# 
-# check_LTLIBRARIES += libcantor128gmt.la
-# libcantor128gmt_la_SOURCES=gf2x-cantor-fft.c
-# libcantor128gmt_la_CFLAGS= $(AM_CFLAGS) $(C128gmt)
-# check_LTLIBRARIES += libgf2x-fft-cantor128gmt.la
-# libgf2x_fft_cantor128gmt_la_SOURCES=$(FFT_SOURCES)
-# libgf2x_fft_cantor128gmt_la_CFLAGS=$(AM_CFLAGS) $(C128gmt)
-# libgf2x_fft_cantor128gmt_la_LIBADD= $(top_builddir)/libgf2x.la
-# check_PROGRAMS += gf2x_fft_check_cantor128gmt
-# TESTS += gf2x_fft_check_cantor128gmt
-# gf2x_fft_check_cantor128gmt_SOURCES=gf2x_fft_check.c
-# gf2x_fft_check_cantor128gmt_CFLAGS=$(AM_CFLAGS) -DGF2X_SOURCE_TREE $(C128gmt)
-# gf2x_fft_check_cantor128gmt_LDADD=libgf2x-fft-cantor128gmt.la ../libgf2x.la
-
+gf2x_fft_check_cantor128nt_LDADD=../libgf2x.la
 
 # This last one is a duplicate of one of the other ones (presumably
 # cantor128), and it exerts libgf2x-fft as it is shipped.
