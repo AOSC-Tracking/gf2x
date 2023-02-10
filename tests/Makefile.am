@@ -94,7 +94,7 @@ general_fftcheck_sources=check.c        \
 # the flags WITHOUT_CANTOR_TRUNCATION, CANTOR_GM, and CANTOR_GM_TRUNCATE
 # are irrelevant here, but we lazily copy the config block from
 # fft/Makefile.am
-CCOMMON=-DENGINE_CANTOR -DESCAPE_CANTOR_SYMBOLS
+CCOMMON=-DENGINE_CANTOR
 C64=$(CCOMMON) -DGF2X_CANTOR_BASE_FIELD_SIZE=64
 C64nt=$(C64) -DWITHOUT_CANTOR_TRUNCATION
 C64gm=$(C64) -DCANTOR_GM

@@ -45,7 +45,7 @@ libternary_la_LIBADD= $(top_builddir)/libgf2x.la
 # we stress-test the libcantor implementation with the following
 # extra compile-time flags
 
-CCOMMON=-DENGINE_CANTOR -DESCAPE_CANTOR_SYMBOLS
+CCOMMON=-DENGINE_CANTOR
 C64=$(CCOMMON) -DGF2X_CANTOR_BASE_FIELD_SIZE=64
 C64nt=$(C64) -DWITHOUT_CANTOR_TRUNCATION
 C64gm=$(C64) -DCANTOR_GM
