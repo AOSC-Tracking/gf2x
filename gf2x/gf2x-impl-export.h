@@ -31,8 +31,8 @@
 #include "gf2x/gf2x-config-export.h"
 
 /* This file contains helper macros which are used in inline functions in
- * gf2x, and therefore potentially exposed to the users which include the
- * gf2x-small.h files, for getting the inlines.
+ * gf2x, and therefore potentially exposed to the compilation units that
+ * include the gf2x-small*.h files, in order to get the inlines.
  *
  * We also activate the relevant includes.
  */

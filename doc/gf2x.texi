@@ -51,7 +51,7 @@ How to install and use the gf2x library, version @value{VERSION}.
 @finalout
 @setchapternewpage on
 
-@node Top, Copying, (dir), (dir)
+@node Top
 @top gf2x
 
 @insertcopying
@@ -71,7 +71,7 @@ How to install and use the gf2x library, version @value{VERSION}.
 * Function Index::
 @end menu
 
-@node Copying, Introduction to gf2x, Top, Top
+@node Copying
 @unnumbered gf2x Copying Conditions
 @cindex Copying conditions
 @cindex Conditions for copying gf2x
@@ -98,7 +98,7 @@ files @file{COPYING} and @file{COPYING.LIB}.  If not, write to the Free
 Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
 02110-1301, USA.
 
-@node Introduction to gf2x, Installing gf2x, Copying, Top
+@node Introduction to gf2x
 
 gf2x fulfills just one mission: multiplying polynomials over GF(2)[x],
 both small and large ones.
@@ -138,11 +138,11 @@ significant room for improvement in multiple aspects of the library. See
 @ref{Helping out} if you're interested in participating in the
 development.
 
-@node Installing gf2x, Reporting bugs, Introduction to gf2x, Top
+@node Installing gf2x
 
 
 
-@node Reporting bugs, Data types, Installing gf2x, Top
+@node Reporting bugs
 
 The gf2x discussion mailing list can be reached at @email{gf2x@@inria.fr} ;
 the list info page is at @uref{https://sympa.inria.fr/sympa/info/gf2x}.
@@ -153,12 +153,70 @@ It is also possible to post issues to the gitlab site, but please read
 this message first:
 @uref{https://sympa.inria.fr/sympa/arc/cado-nfs/2020-10/msg00006.html}.
 
-@node Data types, Multiplication, Reporting bugs, Top
-@node Multiplication, FFT interface, Data types, Top
-@node FFT interface, C++ interface, Multiplication, Top
-@node C++ interface, Low-level routines, FFT interface, Top
-@node Low-level routines, Helping out, C++ interface, Top
-@node Helping out, Function Index, Low-level routines, Top
+@node Data types
+
+A binary polynomial in gf2x is represented as an array of
+@code{unsigned long}. Following the Gnu MP terminology, we refer to each
+of these @code{unsigned long} as a @dfn{limb}.
+gf2x detects the number of bits @math{w} in an @code{unsigned
+long} (typically 32 or 64), and all of them are used.
+A @math{k}-limb array represents a
+polynomial of degree at most @math{kw-1}.
+
+Limbs are least significant first. In each limb, the least significant
+bit represents the least significant coefficient. For example, on a
+32-bit machine, the following data
+
+@example
+unsigned long poly[2] = @{ 0x80080001, 0x1 @};
+@end example
+
+represents the polynomial @math{1+x^19+x^31+x^32}.
+
+
+@node Multiplication
+
+@itemize
+@item @code{gf2x_mul}
+@item @code{gf2x_mul_pool_clear}
+@item @code{gf2x_mul_pool_init}
+@item @code{gf2x_mul_r}
+@item @code{gf2x_mul_toom}
+@item @code{gf2x_toomspace}
+@item @code{gf2x_lib_version_code}
+@item @code{gf2x_toom_gpl_status}
+@end itemize
+@node FFT interface
+@itemize
+@item @code{fft_info_t}
+@item @code{fft_add}
+@item @code{fft_addcompose}
+@item @code{fft_addcompose_n}
+@item @code{fft_alloc}
+@item @code{fft_check}
+@item @code{fft_compose}
+@item @code{fft_cpy}
+@item @code{fft_dft}
+@item @code{fft_free}
+@item @code{fft_get}
+@item @code{fft_get_const}
+@item @code{fft_ift}
+@item @code{fft_info_explain}
+@item @code{fft_info_get_alloc_sizes}
+@item @code{fft_info_init}
+@item @code{fft_info_init_mp}
+@item @code{fft_transform_size}
+@item @code{fft_zero}
+@end itemize
+
+@node C++ interface
+@itemize
+@item @code{fft_info}
+@end itemize
+
+@node Low-level routines
+
+@node Helping out
 
 fat binary
 
@@ -173,7 +231,7 @@ https://arxiv.org/abs/1708.09746
 https://github.com/fast-crypto-lab/bitpolymul
 
 
-@node Function Index, , Helping out, Top
+@node Function Index
 @unnumbered Function and Type Index
 @printindex fn
 
