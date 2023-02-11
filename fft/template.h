@@ -47,7 +47,7 @@ typedef const struct XXX_info * XXX_info_srcptr;
  * or may not consist of plain-old datatypes only, so that it only
  * possible to copy it with care (see below).  
  * 
- * C code should use XXX_info_t preferrably, as it provides transparent
+ * C code should use XXX_info_t preferably, as it provides transparent
  * conversion to a pointer, and yet defines storage as well (à la GMP).
  *
  * C++ code should use XXX_info.  When the header is included from C++

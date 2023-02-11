@@ -49,7 +49,7 @@ typedef const struct gf2x_ternary_fft_info * gf2x_ternary_fft_info_srcptr;
  * or may not consist of plain-old datatypes only, so that it only
  * possible to copy it with care (see below).  
  * 
- * C code should use gf2x_ternary_fft_info_t preferrably, as it provides transparent
+ * C code should use gf2x_ternary_fft_info_t preferably, as it provides transparent
  * conversion to a pointer, and yet defines storage as well (à la GMP).
  *
  * C++ code should use gf2x_ternary_fft_info.  When the header is included from C++
