@@ -130,7 +130,7 @@ library, please see the Git repository page at
 
 @cindex Mailing lists
 There is a mailing list called @email{gf2x@@inria.fr}. Traffic is
-extremely low. See @ref{Reporting bugs} for information about reporting
+extremely small. See @ref{Reporting bugs} for information about reporting
 bugs.
 
 Being mostly a one-man project, gf2x is never complete. There is
@@ -143,6 +143,16 @@ development.
 
 
 @node Reporting bugs, Data types, Installing gf2x, Top
+
+The gf2x discussion mailing list can be reached at @email{gf2x@@inria.fr} ;
+the list info page is at @uref{https://sympa.inria.fr/sympa/info/gf2x}.
+
+Note that traffic on that mailing list is very small.
+
+It is also possible to post issues to the gitlab site, but please read
+this message first:
+@uref{https://sympa.inria.fr/sympa/arc/cado-nfs/2020-10/msg00006.html}.
+
 @node Data types, Multiplication, Reporting bugs, Top
 @node Multiplication, FFT interface, Data types, Top
 @node FFT interface, C++ interface, Multiplication, Top
