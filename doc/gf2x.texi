@@ -163,7 +163,7 @@ https://arxiv.org/abs/1708.09746
 https://github.com/fast-crypto-lab/bitpolymul
 
 
-@node Function Index, Top, Helping out, Top
+@node Function Index, , Helping out, Top
 @unnumbered Function and Type Index
 @printindex fn
 
