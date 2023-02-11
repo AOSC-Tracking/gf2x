@@ -54,6 +54,9 @@ How to install and use the gf2x library, version @value{VERSION}.
 @node Top, Copying, (dir), (dir)
 @top gf2x
 
+@insertcopying
+@sp 1
+
 @menu
 * Copying::                    gf2x Copying Conditions (LGPL).
 * Introduction to gf2x::       Brief introduction to gf2x.

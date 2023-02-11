@@ -93,7 +93,7 @@ check-local: all
 
 SUBDIRS=lowlevel src . fft tests doc
 
-DIST_SUBDIRS=lowlevel src . fft tests apps
+DIST_SUBDIRS=lowlevel src . fft tests apps doc
 
 DISTCLEANFILES=gf2x/gf2x-thresholds.h	\
 	       gf2x/gf2x_mul1.h		\
