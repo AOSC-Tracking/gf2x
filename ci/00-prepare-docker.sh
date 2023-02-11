@@ -26,12 +26,13 @@ debian_packages="$debian_packages     bc"
 debian_packages="$debian_packages     locales"
 debian_packages="$debian_packages     make autoconf automake libtool"
 debian_packages="$debian_packages     libgmp-dev"
-debian_packages="$debian_packages     autoconf automake"
+debian_packages="$debian_packages     texinfo"
 
 opensuse_packages="$opensuse_packages     bc"
 opensuse_packages="$opensuse_packages     which"  # is type -p more portable?
 opensuse_packages="$opensuse_packages     hostname"
 opensuse_packages="$opensuse_packages     make autoconf automake libtool"
+opensuse_packages="$opensuse_packages     texinfo"
 opensuse_packages="$opensuse_packages     gmp-devel"
 opensuse_packages="$opensuse_packages     gzip"
 
@@ -39,10 +40,12 @@ fedora_packages="$fedora_packages     bc"
 fedora_packages="$fedora_packages     gmp-devel"
 fedora_packages="$fedora_packages     hostname"
 fedora_packages="$fedora_packages     make autoconf automake libtool"
+fedora_packages="$fedora_packages     texinfo"
 
 alpine_packages="$alpine_packages     bc"
 alpine_packages="$alpine_packages     gmp-dev"
 alpine_packages="$alpine_packages     make autoconf automake libtool"
+alpine_packages="$alpine_packages     texinfo"
 alpine_packages="$alpine_packages     bash"
 
 freebsd_packages="$freebsd_packages     gmp"
@@ -50,6 +53,7 @@ freebsd_packages="$freebsd_packages     gmake"
 freebsd_packages="$freebsd_packages     bash"
 freebsd_packages="$freebsd_packages     perl5"
 freebsd_packages="$freebsd_packages     gmake autoconf automake libtool"
+freebsd_packages="$freebsd_packages     texinfo"
 
 # These variables are set in ci/001-environment.sh
 if [ "$coverage" ] ; then

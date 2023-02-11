@@ -91,7 +91,7 @@ libgf2x_la_LDFLAGS=-version-info @gf2x_lib_version@ -no-undefined
 check-local: all
 	:
 
-SUBDIRS=lowlevel src . fft tests
+SUBDIRS=lowlevel src . fft tests doc
 
 DIST_SUBDIRS=lowlevel src . fft tests apps
 
