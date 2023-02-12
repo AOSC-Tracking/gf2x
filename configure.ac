@@ -33,7 +33,7 @@ AC_SUBST([GF2X_VERSION_PATCHLEVEL],
 [regexp(AC_PACKAGE_VERSION,[\([0-9]+\)\.\([0-9]+\)\.\([0-9]+\)],[\3])])
 
 
-: ${CFLAGS=-g -O4}
+: ${CFLAGS=-g -O3}
 AC_CONFIG_AUX_DIR([config])
 AC_CONFIG_MACRO_DIR([config])
 m4_include([config/features.m4])
