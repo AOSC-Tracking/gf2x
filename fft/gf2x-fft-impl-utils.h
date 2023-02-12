@@ -27,7 +27,7 @@
 #ifndef GF2X_FFT_IMPL_UTILS_H_
 #define GF2X_FFT_IMPL_UTILS_H_
 
-#include "gf2x-impl.h"
+#include "gf2x/gf2x-impl.h"
 
 /* Don't define MIN, MAX, ABS as inlines, as they're already quite
  *
