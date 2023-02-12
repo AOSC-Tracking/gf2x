@@ -206,7 +206,7 @@ int gf2x_mul_r(mp_limb_t * c,
     } else {
         mp_limb_t *v = xpool->stk + gf2x_toomspace(sa);
 
-        unsigned long i, j;
+        mp_size_t i, j;
 
         memset(dst, 0, sc * sizeof(mp_limb_t));
 

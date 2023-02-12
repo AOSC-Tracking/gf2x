@@ -88,7 +88,7 @@ static void Lshift(mp_limb_t *a, mp_limb_t *b, uint64_t k, mp_size_t N)
 
     k = k % (3 * N);
 
-    ASSERT(k < 3 * N);
+    ASSERT((mp_size_t) k < 3 * N);
 
     if (k == 0) {
 	if (a != b)
@@ -99,7 +99,7 @@ static void Lshift(mp_limb_t *a, mp_limb_t *b, uint64_t k, mp_size_t N)
             /* Because of a!=b above, a is always initialized. */
             // coverity[read_parm]
             a[n - 1] &= MASK(r);
-    } else if (k <= N) {
+    } else if ((mp_size_t) k <= N) {
 	/*  ------------------------------------------
 	   |  L0  |      L1      |  L2  |      H      |
 	   ------------------------------------------
@@ -151,7 +151,7 @@ static void Lshift(mp_limb_t *a, mp_limb_t *b, uint64_t k, mp_size_t N)
         r = R(2 * N);
         if (r > 0)
             a[n - 1] &= MASK(r);
-    } else if (k <= 2 * N) {
+    } else if ((mp_size_t) k <= 2 * N) {
 	/*  ------------------------------------------
 	   |  L   |      H0      |  H1  |     H2      |
 	   ------------------------------------------
@@ -328,10 +328,10 @@ static void bitrev(mp_size_t i, mp_size_t j, mp_size_t K, mp_size_t Z, mp_size_t
    base-3 representation of i and j are reverse one from each other.
 */
 
-static int fft(mp_limb_t **A, uint64_t K, uint64_t j, mp_size_t Np, mp_size_t stride,
+static int fft(mp_limb_t **A, uint64_t K, mp_size_t j, mp_size_t Np, mp_size_t stride,
 		mp_limb_t *t1, mp_limb_t *t2, mp_limb_t *t3,
 		mp_size_t *p) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
-static int fft(mp_limb_t **A, uint64_t K, uint64_t j, mp_size_t Np, mp_size_t stride,
+static int fft(mp_limb_t **A, uint64_t K, mp_size_t j, mp_size_t Np, mp_size_t stride,
 		mp_limb_t *t1, mp_limb_t *t2, mp_limb_t *t3,
 		mp_size_t *p)
 {

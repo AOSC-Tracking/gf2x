@@ -27,9 +27,7 @@
 #ifndef GF2X_FFT_IMPL_UTILS_H_
 #define GF2X_FFT_IMPL_UTILS_H_
 
-/* Assume wordlength  GF2X_WORDSIZE is 32 or 64 */
-
-#include <stddef.h>
+#include "gf2x-impl.h"
 
 /* Don't define MIN, MAX, ABS as inlines, as they're already quite
  *
@@ -48,92 +46,91 @@
 /** Some support functions. **/
 
 /* CEIL(a,b) = ceiling(a/b) */
-static inline size_t CEIL(size_t a, size_t b)
+static inline mp_bitcnt_t CEIL(mp_bitcnt_t a, mp_bitcnt_t b)
 {
     return ((a)+(b)-1)/(b);
 }
 
 /* W(b) is the number of words needed to store b bits */
-static inline size_t W(size_t b)
+static inline mp_size_t W(mp_bitcnt_t b)
 {
-    return CEIL(b, GF2X_WORDSIZE);
+    return CEIL(b, GMP_LIMB_BITS);
 }
 
-/* I(b) is the index word of bit b, assuming bits 0..GF2X_WORDSIZE-1
+/* I(b) is the index word of bit b, assuming bits 0..GMP_LIMB_BITS-1
    have index 0 */
-static inline size_t I(size_t b)
+static inline mp_size_t I(mp_bitcnt_t b)
 {
-    return b / GF2X_WORDSIZE;
+    return b / GMP_LIMB_BITS;
 }
 
-static inline size_t R(size_t b)
+static inline int R(mp_bitcnt_t b)
 {
-    return b % GF2X_WORDSIZE;
+    return b % GMP_LIMB_BITS;
 }
 
-static inline size_t R2(size_t b)       /* remaining bits */
+static inline int R2(mp_bitcnt_t b)       /* remaining bits */
 {
-    return (-b) % GF2X_WORDSIZE;
+    return (-b) % GMP_LIMB_BITS;
 }
 
-static inline unsigned long MASK(size_t x)
+static inline mp_limb_t MASK(int x)
 {
-    ASSERT(x < GF2X_WORDSIZE);
+    ASSERT(x < GMP_LIMB_BITS);
     return ((1UL << (x)) - 1UL);
 }
 
 /* GETBIT(a,i)   gets the i-th bit of the bit-array starting at a[0],
    XORBIT(a,i,x) xors this bit with the bit x, where x = 0 or 1.   */
-static inline unsigned long GETBIT(unsigned long *a, size_t i)
+static inline mp_limb_t GETBIT(const mp_limb_t *a, mp_bitcnt_t i)
 {
-    return (a[I(i)] >> R(i)) & 1UL;
+    return (a[I(i)] >> R(i)) & (mp_limb_t) 1;
 }
 
-static inline void XORBIT(unsigned long *a, size_t i, unsigned long x)
+static inline void XORBIT(mp_limb_t *a, mp_bitcnt_t i, mp_limb_t x)
 {
-    ASSERT((x & ~1UL) == 0);
+    ASSERT((x & ~(mp_limb_t) 1) == 0);
     a[I(i)] ^= x << R(i);
 }
 
-static inline void Copy(unsigned long *a, const unsigned long *b, size_t n)
+static inline void Copy(mp_limb_t *a, const mp_limb_t *b, mp_size_t n)
 {
-    memcpy(a, b, n * sizeof(unsigned long));
+    mpn_copyi(a, b, n);
 }
 
-static inline void Zero(unsigned long *a, size_t n)
+static inline void Zero(mp_limb_t *a, mp_size_t n)
 {
-    memset(a, 0, n * sizeof(unsigned long));
+    mpn_zero(a, n);
 }
 
-static inline void Clear(unsigned long *a, size_t low, size_t high)
+static inline void Clear(mp_limb_t *a, mp_size_t low, mp_size_t high)
 {
     if (high > low)
-       memset (a + low, 0, (high - low) * sizeof(unsigned long));
+        mpn_zero(a + low, high - low);
 }
 
 /** Now the specific things */
 
 /* a <- b + c */
 
-static inline void AddMod(unsigned long *a, unsigned long *b, unsigned long *c,
-		   size_t n)
+static inline void AddMod(mp_limb_t *a, const mp_limb_t *b, const mp_limb_t *c,
+		   mp_size_t n)
 {
-    for (size_t i = 0; i < n; i++)
-       a[i] = b[i] ^ c[i];
+    mpn_xor_n(a, b, c, n);
 }
 
 /* a <- b + c + d */
 static inline void
-AddMod3 (unsigned long *a, unsigned long *b, unsigned long *c,
-         unsigned long *d, size_t n)
+AddMod3 (mp_limb_t *a, const mp_limb_t *b, const mp_limb_t *c,
+         const mp_limb_t *d, mp_size_t n)
 {
-  for (size_t i = 0; i < n; i++)
+  for (mp_size_t i = 0; i < n; i++)
     a[i] = b[i] ^ c[i] ^ d[i];
 }
 
-/* c <- a * x^k, return carry out, 0 <= k < GF2X_WORDSIZE */
-static inline unsigned long
-Lsh (unsigned long *c, unsigned long *a, size_t n, size_t k)
+/* c <- a * x^k, return carry out, 0 <= k < GMP_LIMB_BITS */
+static inline mp_limb_t
+Lsh (mp_limb_t *c, const mp_limb_t *a, mp_size_t n, int k)
 {
     if (k == 0) {
 	if (c != a)
@@ -145,22 +142,20 @@ Lsh (unsigned long *c, unsigned long *a, size_t n, size_t k)
     ASSERT(c <= a || a + n <= c);
     ASSERT(k > 0);
 
-    unsigned long t, cy = 0;
-    for (size_t i = 0; i < n; i++) {
+    mp_limb_t t, cy = 0;
+    for (mp_size_t i = 0; i < n; i++) {
 	t = (a[i] << k) | cy;
-	cy = a[i] >> (GF2X_WORDSIZE - k);
+	cy = a[i] >> (GMP_LIMB_BITS - k);
 	c[i] = t;
     }
     return cy;
 }
 
-/* c <- c + a * x^k, return carry out, 0 <= k < GF2X_WORDSIZE */
+/* c <- c + a * x^k, return carry out, 0 <= k < GMP_LIMB_BITS */
 
-static inline unsigned long AddLsh(unsigned long *c, unsigned long *a, size_t n,
-			    size_t k)
+static inline mp_limb_t AddLsh(mp_limb_t *c, const mp_limb_t *a, mp_size_t n,
+			    int k)
 {
-    unsigned long t, cy = 0;
-
     if (k == 0) {
 	AddMod(c, c, a, n);
 	return 0;
@@ -171,17 +166,17 @@ static inline unsigned long AddLsh(unsigned long *c, unsigned long *a, size_t n,
 
     ASSERT(k > 0);
 
-    for (size_t i = 0; i < n; i++) {
+    mp_limb_t t, cy = 0;
+    for (mp_size_t i = 0; i < n; i++) {
 	t = (a[i] << k) | cy;
-	cy = a[i] >> (GF2X_WORDSIZE - k);
+	cy = a[i] >> (GMP_LIMB_BITS - k);
 	c[i] ^= t;
     }
     return cy;
 }
 
-/* c <- a / x^k, return carry out, 0 <= k < GF2X_WORDSIZE */
-static inline unsigned long
-Rsh (unsigned long *c, const unsigned long *a, size_t n, size_t k)
+/* c <- a / x^k, return carry out, 0 <= k < GMP_LIMB_BITS */
+static inline mp_limb_t Rsh (mp_limb_t *c, const mp_limb_t *a, mp_size_t n, int k)
 {
     if (k == 0) {
 	if (c != a)
@@ -191,22 +186,18 @@ Rsh (unsigned long *c, const unsigned long *a, size_t n, size_t k)
 
     ASSERT(k > 0);
 
-    unsigned long t, cy = 0;
-    for (size_t i = n; i-- ; ) {
+    mp_limb_t t, cy = 0;
+    for (mp_size_t i = n; i-- ; ) {
 	t = (a[i] >> k) | cy;
-	cy = a[i] << (GF2X_WORDSIZE - k);
+	cy = a[i] << (GMP_LIMB_BITS - k);
 	c[i] = t;
     }
     return cy;
 }
 
-/* c <- c + a / x^k, return carry out, 0 <= k < GF2X_WORDSIZE */
-
-static inline unsigned long AddRsh(unsigned long *c, unsigned long *a, size_t n,
-			    size_t k)
+/* c <- c + a / x^k, return carry out, 0 <= k < GMP_LIMB_BITS */
+static inline mp_limb_t AddRsh(mp_limb_t *c, const mp_limb_t *a, mp_size_t n, int k)
 {
-    unsigned long t, cy = 0;
-
     if (k == 0) {
 	AddMod(c, c, a, n);
 	return 0;
@@ -214,9 +205,10 @@ static inline unsigned long AddRsh(unsigned long *c, unsigned long *a, size_t n,
 
     ASSERT(k > 0);
 
-    for (size_t i = n ; i-- ; ) {
+    mp_limb_t t, cy = 0;
+    for (mp_size_t i = n ; i-- ; ) {
 	t = (a[i] >> k) | cy;
-	cy = a[i] << (GF2X_WORDSIZE - k);
+	cy = a[i] << (GMP_LIMB_BITS - k);
 	c[i] ^= t;
     }
     return cy;
@@ -225,16 +217,16 @@ static inline unsigned long AddRsh(unsigned long *c, unsigned long *a, size_t n,
 /* Copy bits_c bit from c1, starting from position shift. High bits of
  * the last word of c are cleared.
  */
-static inline void CopyBitsRsh(unsigned long * c, const unsigned long * c1, size_t bits_c, size_t shift)
+static inline void CopyBitsRsh(mp_limb_t * c, const mp_limb_t * c1, mp_bitcnt_t bits_c, mp_bitcnt_t shift)
 {
     if (shift == 0) {
         Copy(c, c1, W(bits_c));
     } else {
-        size_t t = W(bits_c);
-        size_t words_full = W(bits_c + shift);
-        size_t pick = I(shift);
-        size_t cnt = R(shift);
-        size_t tnc = GF2X_WORDSIZE - cnt;
+        mp_size_t t = W(bits_c);
+        mp_size_t words_full = W(bits_c + shift);
+        mp_size_t pick = I(shift);
+        int cnt = R(shift);
+        int tnc = GMP_LIMB_BITS - cnt;
         Rsh(c, c1 + pick, t, cnt);
         /* words_full - pick - t is either 0 or 1 */
         if (words_full - pick == t + 1)
