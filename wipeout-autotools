@@ -1,13 +1,29 @@
 #!/bin/sh
 
 /bin/rm -rf missing ltmain.sh install-sh  depcomp configure autom4te.cache aclocal.m4 INSTALL compile libtool
-/bin/rm -rf Makefile.in apps/Makefile.in autoscan.log config.h.in lowlevel/Makefile.in src/Makefile.in
+/bin/rm -rf autoscan.log config.h.in
 /bin/rm -rf gf2x/gf2x-config.h.in stamp-h3
+/bin/rm -rf config/texinfo.tex config/mdate-sh
+/bin/rm -rf Makefilef apps/Makefile src/Makefile fft/Makefile lowlevel/Makefile
+/bin/rm -rf doc/stamp-vti
+/bin/rm -rf gf2x.h gf2x.h.in
+/bin/rm -rf gf2x.pc
 /bin/rm -rf lib*.*[ao]
-/bin/rm -rf ./.deps ./.libs ./lowlevel/.libs ./src/.libs
+/bin/rm -rf .deps .libs
+/bin/rm -rf */.dirstamp
+/bin/rm -rf */check*log
+/bin/rm -rf */check*trs
+/bin/rm -rf */check*fft
+/bin/rm -rf */check*mul
+/bin/rm -rf fft/gf2x_fft_check*trs
+/bin/rm -rf fft/gf2x_fft_check*log
+/bin/rm -rf fft/lib*.l[oa]
+/bin/rm -rf */test-suite.log
+/bin/rm -rf doc/gf2x.info
 
 find . -name Makefile.in | xargs rm -rf
 find . -name .libs | xargs rm -rf
+find . -name .deps | xargs rm -rf
 
 (cd config ; xargs rm -f) <<EOF
 compile

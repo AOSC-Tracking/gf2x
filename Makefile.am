@@ -31,6 +31,8 @@ AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir) -I$(top_srcdir)/fft
 TAR_OPTIONS = --hard-dereference
 export TAR_OPTIONS
 
+SUBDIRS=lowlevel src fft . tests doc
+
 lib_LTLIBRARIES=libgf2x.la
 noinst_LIBRARIES=libgf2x-local.a
 
@@ -56,7 +58,8 @@ gf2x_include_HEADERS=	\
 	fft/gf2x-cantor-fft.h	\
 	fft/gf2x-cantor-field-impl.h
 
-
+# This one is the same, but we willingly expose _ALL_ symbols of the ELF
+# file.
 libgf2x_local_a_SOURCES=$(libgf2x_la_SOURCES)
 libgf2x_local_a_CFLAGS=$(AM_CFLAGS)
 
@@ -91,9 +94,7 @@ libgf2x_la_LDFLAGS=-version-info @gf2x_lib_version@ -no-undefined
 check-local: all
 	:
 
-SUBDIRS=lowlevel src . fft tests doc
-
-DIST_SUBDIRS=lowlevel src . fft tests apps doc
+DIST_SUBDIRS=lowlevel src fft . tests apps doc
 
 DISTCLEANFILES=gf2x/gf2x-thresholds.h	\
 	       gf2x/gf2x_mul1.h		\

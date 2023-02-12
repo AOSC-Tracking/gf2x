@@ -55,10 +55,28 @@
 extern "C" {
 #endif
 
-#include <stddef.h>     /* size_t */
+#include <gmp.h>
 
 #define GF2X_ERROR_INVALID_ARGUMENTS -1
 #define GF2X_ERROR_OUT_OF_MEMORY -2
+
+typedef mpz_t mp2x_t;
+typedef mpz_ptr mp2x_ptr;
+typedef mpz_srcptr mp2x_srcptr;
+#if __GNU_MP_VERSION < 5
+typedef unsigned long mp_bitcnt_t;
+#endif
+
+/* These are exactly identical to the mpz analogues in Gnu MP. In fact,
+ * we're even calling them.
+ */
+extern void GF2X_EXPORTED mp2x_init(mp2x_ptr x);
+extern void GF2X_EXPORTED mp2x_init_set(mp2x_ptr x, mp2x_srcptr y);
+extern void GF2X_EXPORTED mp2x_clear(mp2x_ptr x);
+extern void GF2X_EXPORTED mp2x_realloc2(mp2x_ptr x, mp_bitcnt_t N);
+extern void GF2X_EXPORTED mp2x_set(mp2x_ptr x, mp2x_srcptr y);
+extern void GF2X_EXPORTED mp2x_mul(mp2x_ptr rop, mp2x_srcptr op1, mp2x_srcptr op2);
+extern void GF2X_EXPORTED mp2x_add(mp2x_ptr rop, mp2x_srcptr op1, mp2x_srcptr op2);
 
 /* This is the toplevel multiplication routine, the only one that really
  * matters. a and b point to polynomials whose coefficients span an and
@@ -72,14 +90,18 @@ extern "C" {
  * Returns 0 on success, or a negative error code among the GF2X_ERROR_*
  * codes above if an error occurred.
  */
-extern int GF2X_EXPORTED gf2x_mul(unsigned long *c,
-		const unsigned long *a, unsigned long an,
-		const unsigned long *b, unsigned long bn);
+extern int GF2X_EXPORTED gf2x_mul(mp_limb_t *c,
+		const mp_limb_t *a, mp_size_t an,
+		const mp_limb_t *b, mp_size_t bn);
+
+extern void GF2X_EXPORTED gf2x_add_n(mp_limb_t *RP, const mp_limb_t *S1P, const
+          mp_limb_t *S2P, mp_size_t N);
+
 
 /* The second version is reentrant */
 struct gf2x_mul_pool_s {
-	unsigned long * stk;
-	size_t stk_size;
+	mp_limb_t * stk;
+	mp_size_t stk_size;
 };
 typedef struct gf2x_mul_pool_s gf2x_mul_pool_t[1];
 extern void GF2X_EXPORTED gf2x_mul_pool_init(gf2x_mul_pool_t);
@@ -87,24 +109,68 @@ extern void GF2X_EXPORTED gf2x_mul_pool_clear(gf2x_mul_pool_t);
 
 /* If the gf2x_mul_pool_t arg is passed as NULL, a new pool is created
  * (and freed) for that multiplication */
-extern int GF2X_EXPORTED gf2x_mul_r(unsigned long *c,
-		const unsigned long *a, unsigned long an,
-		const unsigned long *b, unsigned long bn, gf2x_mul_pool_t);
+extern int GF2X_EXPORTED gf2x_mul_r(mp_limb_t *c,
+		const mp_limb_t *a, mp_size_t an,
+		const mp_limb_t *b, mp_size_t bn, gf2x_mul_pool_t);
 
 extern const char * gf2x_toom_gpl_status GF2X_EXPORTED;
 extern int gf2x_lib_version_code GF2X_EXPORTED;
 
 /* multiply with a guarantee than no fft (and no extra allocation) is
- * done. stk must point to at least gf2x_toomspace unsigned longs
+ * done. stk must point to at least gf2x_toomspace mp_limb_ts
  */
-extern void GF2X_EXPORTED gf2x_mul_toom(unsigned long *c, const unsigned long *a,
-			    const unsigned long *b, long n,
-			    unsigned long *stk);
-extern long GF2X_EXPORTED gf2x_toomspace(long n);
+extern void GF2X_EXPORTED gf2x_mul_toom(mp_limb_t *c, const mp_limb_t *a,
+			    const mp_limb_t *b, mp_size_t n,
+			    mp_limb_t *stk);
+extern mp_size_t GF2X_EXPORTED gf2x_toomspace(mp_size_t n);
 
 #ifdef __cplusplus
 }
 #endif
+
+#ifdef __cplusplus
+struct cxx_mp2x {
+public:
+    mp2x_t x;
+    cxx_mp2x() { mp2x_init(x); }
+    cxx_mp2x (const unsigned long & rhs) {
+        mp2x_init_set_ui(x, rhs);
+    }
+
+    ~cxx_mp2x() { mp2x_clear(x); }
+    cxx_mp2x(cxx_mp2x const & o) {
+        mp2x_init_set(x, o.x);
+    }
+    cxx_mp2x(mp2x_srcptr a) {
+        mp2x_init_set(x, a);
+    }
+    cxx_mp2x & operator=(cxx_mp2x const & o) {
+        mp2x_set(x, o.x);
+        return *this;
+    }
+    cxx_mp2x & operator=(const unsigned long a) {
+        mp2x_set_ui(x, a);
+        return *this;
+    }
+
+#if __cplusplus >= 201103L
+    cxx_mp2x(cxx_mp2x && o) {
+        mp2x_init(x);
+        mp2x_swap(x, o.x);
+    }
+    cxx_mp2x& operator=(cxx_mp2x && o) {
+        mp2x_swap(x, o.x);
+        return *this;
+    }
+#endif
+    operator mp2x_ptr() { return x; }
+    operator mp2x_srcptr() const { return x; }
+    mp2x_ptr operator->() { return x; }
+    mp2x_srcptr operator->() const { return x; }
+    explicit operator uint64_t() const;
+};
+
+#endif  /* __cplusplus */
 
 /* vim: set ft=cpp: */
 #endif	/* GF2X_H_ */

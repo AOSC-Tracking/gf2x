@@ -1,5 +1,5 @@
 #!/bin/bash
-files=($(git ls-files '*.[ch]*' | xargs grep -l Copyright))
+files=($(git ls-files '*.[ch]*' '*.am' '*.sh' '*.pl' '*.ac' '*.texi' '*.m4' | xargs grep -l Copyright))
 for f in "${files[@]}" ; do
     if [ -L "$f" ] ; then continue ; fi
     years=($(git log --format=format:%as "$f" | cut -d- -f1 | sort -nu))

@@ -24,7 +24,137 @@
 #  Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
 #  02110-1301, USA.
 
-AC_DEFUN([WORDSIZE_CODE],[AC_LANG_SOURCE([
+# This makes the directory absolute if we have a realpath command. This
+# also makes sure that the directory exists.
+# $1 = code to run once the directory is made absolute. This does not get
+# run if the directory does not exist.
+AC_DEFUN([GF2X_CANONICALIZE_WITHVAL_DIR],[
+       rp_withval=`realpath $withval 2>/dev/null`
+       if test "$rp_withval" != "" ; then
+         withval="$rp_withval"
+       fi
+       if test -d "$withval" ; then
+        $1
+       else
+         AC_MSG_WARN([Directory $withval does not exist'])
+       fi
+       ])
+       
+# From mpfr commit 8f427bdf1 (LGPL 2.1+)
+AC_DEFUN([GF2X_OPTION_WITH_GMP],[
+    AC_ARG_WITH(gmp_include,
+       [  --with-gmp-include=DIR  GMP include directory], [
+       GF2X_CANONICALIZE_WITHVAL_DIR([CPPFLAGS="$CPPFLAGS -I$withval"])
+       gmp_include_path="$withval"
+      ])
+
+    AC_ARG_WITH(gmp_lib,
+       [  --with-gmp-lib=DIR      GMP lib directory], [
+       GF2X_CANONICALIZE_WITHVAL_DIR([
+       LDFLAGS="$LDFLAGS -L$withval"
+       gmp_lib_path="$withval"
+       ])
+      ])
+
+    AC_ARG_WITH(gmp,
+       [  --with-gmp=DIR          GMP install directory], [
+       GF2X_CANONICALIZE_WITHVAL_DIR([
+       if test -z "$with_gmp_lib" && test -z "$with_gmp_include" ; then
+          CPPFLAGS="$CPPFLAGS -I$withval/include"
+          LDFLAGS="$LDFLAGS -L$withval/lib"
+          gmp_lib_path="$withval/lib"
+          gmp_include_path="$withval/include"
+       else
+          AC_MSG_FAILURE([Do not use --with-gmp and --with-gmp-include/--with-gmp-lib options simultaneously.])
+       fi
+       ])
+      ])
+])
+
+AC_DEFUN([GF2X_CODE_GMP_EXAMPLE],[AC_LANG_SOURCE([
+#include <gmp.h>
+int main() {
+    mpz_t x;
+    mpz_init(x);
+    mpz_clear(x);
+    return 0;
+}
+])])
+
+AC_DEFUN([GF2X_CHECK_GMP_COMPILES],[
+    if test x$gf2x_cv_gmp_works = x ; then
+    AC_CACHE_CHECK([if GMP code compiles],
+        [gf2x_cv_gmp_works],[
+        AC_COMPILE_IFELSE([GF2X_CODE_GMP_EXAMPLE()],[
+            gf2x_cv_gmp_works=yes
+        ],[
+            gf2x_cv_gmp_works=no
+            AC_MSG_FAILURE([cannot compile/run test program])
+        ])
+    ])
+    fi
+])
+
+AC_DEFUN([GF2X_CODE_GMP_LIMB_BITS_IS_WORDSIZE],[AC_LANG_SOURCE([
+#include <gmp.h>
+int z[[-1 + 2 * (GMP_LIMB_BITS == $gf2x_wordsize)]];
+])])
+
+AC_DEFUN([GF2X_CHECK_GMP_LIMB_BITS_IS_WORDSIZE],[
+    if test x$gf2x_cv_gmp_limb_bits_is_wordsize = x ; then
+    AC_CACHE_CHECK([if GMP_LIMB_BITS is equal to the bit size of unsigned long],
+        [gf2x_cv_gmp_limb_bits_is_wordsize],[
+        AC_COMPILE_IFELSE([GF2X_CODE_GMP_LIMB_BITS_IS_WORDSIZE()],[
+            gf2x_cv_gmp_limb_bits_is_wordsize=yes
+        ],[
+            gf2x_cv_gmp_limb_bits_is_wordsize=no
+            AC_MSG_FAILURE([gf2x expects that GMP_LIMB_BITS is equal to the bit size of unsigned long])
+        ])
+    ])
+    fi
+])
+
+
+# Alas, we can't check type equality in C the way we like to do it in C++
+AC_DEFUN([GF2X_CODE_GMP_LIMB_IS_ULONG],[AC_LANG_SOURCE([
+#include <gmp.h>
+int z[[-1 + 2*(sizeof(mp_limb_t) == sizeof(unsigned long))]];
+])])
+
+AC_DEFUN([GF2X_CHECK_GMP_LIMB_IS_ULONG],[
+    if test x$gf2x_cv_gmp_limb_is_ulong = x ; then
+    AC_CACHE_CHECK([if GMP mp_limb_t is unsigned long],
+        [gf2x_cv_gmp_limb_is_ulong],[
+        AC_COMPILE_IFELSE([GF2X_CODE_GMP_LIMB_IS_ULONG()],[
+            gf2x_cv_gmp_limb_is_ulong=yes
+        ],[
+            gf2x_cv_gmp_limb_is_ulong=no
+            AC_MSG_FAILURE([gf2x expects GMP's mp_limb_t to be unsigned long])
+        ])
+    ])
+    fi
+])
+
+AC_DEFUN([GF2X_GET_GMP_LIMB_BITS],[
+    if test x$gf2x_cv_gmp_limb_bits = x ; then
+    AC_CACHE_CHECK([GMP_LIMB_BITS],
+        [gf2x_cv_gmp_limb_bits],[
+        AC_PREPROC_IFELSE([AC_LANG_SOURCE([
+        #include <gmp.h>
+        GMP_LIMB_BITS
+        ])],[
+            gf2x_cv_gmp_limb_bits=`tail -n 1 conftest.i`
+            gf2x_cv_gmp_limb_bits=`echo $gf2x_cv_gmp_limb_bits`
+        ],[
+            gf2x_cv_gmp_limb_bits="not found"
+            AC_MSG_FAILURE([cannot get GMP_LIMB_BITS from GMP])
+        ])
+    ])
+    fi
+])
+
+
+AC_DEFUN([GF2X_CODE_RUNTIME_WORDSIZE],[AC_LANG_SOURCE([
 /* We check wraparound rather than zero, because that's the only thing
    the norm guarantees (C99) -- UINT_MAX isn't committed to being a power
    of two */
@@ -51,7 +181,7 @@ AC_DEFUN([RUNTIME_ULONG_BITS],[
     if test x$gf2x_cv_ulongbits = x ; then
     AC_CACHE_CHECK([the number of bits in an unsigned long],
         [gf2x_cv_ulongbits],[
-        AC_RUN_IFELSE([WORDSIZE_CODE()],[
+        AC_RUN_IFELSE([GF2X_CODE_RUNTIME_WORDSIZE()],[
             # see bug #15631 and autoconf manual about tr.
             # detected=`cat conftest.out | tr -d -c 0-9`
             detected=`cat conftest.out`

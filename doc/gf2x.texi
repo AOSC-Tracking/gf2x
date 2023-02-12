@@ -176,8 +176,23 @@ represents the polynomial @math{1+x^19+x^31+x^32}.
 
 @node Multiplication
 
+@deftypefun void gf2x_mul(unsigned long * @var{c}, const unsigned long * @var{a}, unsigned long @var{an}, const unsigned long * @var{b}, unsigned long @var{bn})
+This is the key multiplication routine, the only one that really matters.
+@var{a} and @var{b} point to polynomials whose coefficients span @var{an}
+and @var{bn} machine words (unsigned longs).
+
+@var{c} must have enough room to hold @var{an}+@var{bn} words.
+
+The destination pointer @var{c} may alias either @var{a} or @var{b} (that
+is, one may have @code{@var{c}==@var{a}} or @code{@var{c}==@var{b}}), but any other kind of
+overlap is unsupported).
+
+Returns 0 on success, or a negative error code among the
+@code{GF2X_ERROR_*} codes above if an error occurred.
+@end deftypefun
+
+
 @itemize
-@item @code{gf2x_mul}
 @item @code{gf2x_mul_pool_clear}
 @item @code{gf2x_mul_pool_init}
 @item @code{gf2x_mul_r}
