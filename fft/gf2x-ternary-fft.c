@@ -1189,11 +1189,11 @@ int gf2x_ternary_fft_info_copy(
             return GF2X_ERROR_OUT_OF_MEMORY;
         } else {
             memcpy(o->perm, other->perm, o->K * sizeof(mp_size_t));
-            return 0;
         }
     } else {
         o->perm = NULL;
     }
+    return 0;
 }
 
 void gf2x_ternary_fft_info_get_alloc_sizes(
