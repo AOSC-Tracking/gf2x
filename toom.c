@@ -40,8 +40,8 @@
 #include "gf2x/gf2x-small.h"
 
 #if GPL_CODE_PRESENT
-short best_tab[GF2X_TOOM_TUNING_LIMIT] = GF2X_BEST_TOOM_TABLE;
-short best_utab[GF2X_TOOM_TUNING_LIMIT] = GF2X_BEST_UTOOM_TABLE;
+short gf2x_toom_best_tab[GF2X_TOOM_TUNING_LIMIT] = GF2X_BEST_TOOM_TABLE;
+short gf2x_toom_best_utab[GF2X_TOOM_TUNING_LIMIT] = GF2X_BEST_UTOOM_TABLE;
 #endif /* GPL_CODE_PRESENT */
 
 #if GF2X_MUL_TOOM4_ALWAYS_THRESHOLD < 30
@@ -71,14 +71,14 @@ short gf2x_best_toom(mp_size_t n GF2X_MAYBE_UNUSED)
 
     /* now n <= GF2X_TOOM_TUNING_LIMIT */
     /* In case the tuning table was built only with a pretty low
-     * TOOM_TUNING_LIMIT, then best_tab[n-1] might be -1; we should
+     * TOOM_TUNING_LIMIT, then gf2x_toom_best_tab[n-1] might be -1; we should
      * interpret that as meaning the default, asymptotic behaviour. Even
      * if that doesn't seem right.
      */
-    if (best_tab[n-1] < 0)
+    if (gf2x_toom_best_tab[n-1] < 0)
         return GF2X_SELECT_TC4;
 
-    return best_tab[n-1];	// Return table entry
+    return gf2x_toom_best_tab[n-1];	// Return table entry
 #else /* GPL_CODE_PRESENT */
     return GF2X_SELECT_KARA;
 #endif /* GPL_CODE_PRESENT */
@@ -103,10 +103,10 @@ short gf2x_best_utoom(mp_size_t n GF2X_MAYBE_UNUSED)
     ASSERT (n <= GF2X_TOOM_TUNING_LIMIT);
 
     /* same as above */
-    if (best_utab[n-1] < 0)
+    if (gf2x_toom_best_utab[n-1] < 0)
         return GF2X_SELECT_UNB_TC3U;
 
-    return best_utab[n-1];	// Return table entry
+    return gf2x_toom_best_utab[n-1];	// Return table entry
 #else /* GPL_CODE_PRESENT */
     return GF2X_SELECT_UNB_DFLT;
 #endif /* GPL_CODE_PRESENT */

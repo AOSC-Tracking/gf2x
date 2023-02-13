@@ -246,7 +246,7 @@ void tunetoom(long tablesz)
 	fflush(stdout);
         long nn = MAX(n * mulstep, n + 1);
         for( ; n < nn && n <= high ; n++)
-          best_tab[n - 1] = k;
+          gf2x_toom_best_tab[n - 1] = k;
     }
 #ifdef HAVE_KARAX
 	printf ("avg %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e\n",
@@ -396,7 +396,7 @@ void tuneutoom(long tabsz)
         fprintf(rp, "utoom %ld %d\n", sa, k);
         long nn = MAX(sa * mulstep, sa + 1);
         for( ; sa < nn && sa <= high ; sa++)
-          best_utab[sa - 1] = k;
+          gf2x_toom_best_utab[sa - 1] = k;
     }
 
     free(a);

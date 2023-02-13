@@ -61,8 +61,8 @@ struct hash_define replacements[100];
 unsigned long nrepl=0;
 
 /* We build our private table here */
-short best_tab[GF2X_TOOM_TUNING_LIMIT];
-short best_utab[GF2X_TOOM_TUNING_LIMIT];
+short gf2x_toom_best_tab[GF2X_TOOM_TUNING_LIMIT];
+short gf2x_toom_best_utab[GF2X_TOOM_TUNING_LIMIT];
 unsigned long blim = 0;
 unsigned long ulim = 0;
 
@@ -97,8 +97,8 @@ int startswith(char ** pptr, const char * key)
 
 void read_table()
 {
-    memset(best_tab, -1, sizeof(best_tab));
-    memset(best_utab, -1, sizeof(best_utab));
+    memset(gf2x_toom_best_tab, -1, sizeof(gf2x_toom_best_tab));
+    memset(gf2x_toom_best_utab, -1, sizeof(gf2x_toom_best_utab));
     nstairs = 0;
 
     for(;;) {
@@ -139,7 +139,7 @@ void read_table()
         }
 
         if (strcmp(token, "toom") == 0) {
-            best_tab[sz - 1] = m;
+            gf2x_toom_best_tab[sz - 1] = m;
             if (sz > (int64_t) blim) {
                 blim = sz;
             }
@@ -147,7 +147,7 @@ void read_table()
         }
 
         if (strcmp(token, "utoom") == 0) {
-            best_utab[sz - 1] = m;
+            gf2x_toom_best_utab[sz - 1] = m;
             if (sz > (int64_t) ulim) {
                 ulim = sz;
             }
@@ -259,7 +259,7 @@ void get_toom_thresholds()
     unsigned long i;
 
     for (i = BESTMIN + 1; i && i <= blim; i++) {
-	if (best_tab[i - 1] == GF2X_SELECT_TC3) {
+	if (gf2x_toom_best_tab[i - 1] == GF2X_SELECT_TC3) {
 	    t3 = i;
 	    break;
 	}
@@ -267,7 +267,7 @@ void get_toom_thresholds()
     if (t3 == UINT_MAX) { t3 = MAX(blim, 17); }
 
     for (i = BESTMIN + 1; i && i <= blim; i++) {
-	if (best_tab[i - 1] == GF2X_SELECT_TC3W) {
+	if (gf2x_toom_best_tab[i - 1] == GF2X_SELECT_TC3W) {
 	    tw = i;
 	    break;
 	}
@@ -275,7 +275,7 @@ void get_toom_thresholds()
     if (tw == UINT_MAX) { tw = MAX(blim, 8); }
 
     for (i = BESTMIN + 1; i && i <= blim; i++) {
-	if (best_tab[i - 1] == GF2X_SELECT_TC4) {
+	if (gf2x_toom_best_tab[i - 1] == GF2X_SELECT_TC4) {
 	    t4 = i;
 	    break;
 	}
@@ -284,7 +284,7 @@ void get_toom_thresholds()
 
     if (blim && t4 < blim) {
 	for (t4a = blim; t4a >= MINI_GF2X_MUL_TOOM4_THRESHOLD; t4a--) {
-	    if (best_tab[t4a - 1] != GF2X_SELECT_TC4) {
+	    if (gf2x_toom_best_tab[t4a - 1] != GF2X_SELECT_TC4) {
 		t4a++;
 		break;
 	    }
@@ -329,7 +329,7 @@ void get_utoom_thresholds()
     unsigned long i;
 
     for (i = BESTMINU + 1; i && i <= ulim; i++) {
-	if (best_utab[i - 1] == GF2X_SELECT_UNB_TC3U) {
+	if (gf2x_toom_best_utab[i - 1] == GF2X_SELECT_UNB_TC3U) {
 	    tu = i;
 	    break;
 	}
@@ -338,7 +338,7 @@ void get_utoom_thresholds()
 
     if (ulim && tu < ulim) {
 	for (tua = ulim; tua >= MINI_GF2X_MUL_TOOMU_THRESHOLD; tua--) {
-	    if (best_utab[tua - 1] != GF2X_SELECT_UNB_TC3U) {
+	    if (gf2x_toom_best_utab[tua - 1] != GF2X_SELECT_UNB_TC3U) {
 		tua++;
 		break;
 	    }
@@ -361,16 +361,16 @@ void digest_table()
 
         if (blim) {
             printf("toom_table computed up to size %lu\n", blim);
-            fill_holes(best_tab, blim, GF2X_SELECT_TC4);
+            fill_holes(gf2x_toom_best_tab, blim, GF2X_SELECT_TC4);
             get_toom_thresholds();
-            prepare_and_push_hash_define_tbl("GF2X_BEST_TOOM_TABLE", best_tab, blim);
+            prepare_and_push_hash_define_tbl("GF2X_BEST_TOOM_TABLE", gf2x_toom_best_tab, blim);
         }
 
         if (ulim) {
             printf("utoom_table computed up to size %lu\n", ulim);
-            fill_holes(best_utab, ulim, GF2X_SELECT_UNB_TC3U);
+            fill_holes(gf2x_toom_best_utab, ulim, GF2X_SELECT_UNB_TC3U);
             get_utoom_thresholds();
-            prepare_and_push_hash_define_tbl("GF2X_BEST_UTOOM_TABLE",best_utab,ulim);
+            prepare_and_push_hash_define_tbl("GF2X_BEST_UTOOM_TABLE",gf2x_toom_best_utab,ulim);
         }
     }
 
