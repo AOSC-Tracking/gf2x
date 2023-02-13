@@ -1,6 +1,6 @@
 /* This file is part of the gf2x library.
 
-   Copyright 2007, 2008, 2009, 2010, 2013, 2015, 2021
+   Copyright 2007, 2008, 2009, 2010, 2013, 2015, 2021, 2023
    Richard Brent, Pierrick Gaudry, Emmanuel Thome', Paul Zimmermann
 
    This program is free software; you can redistribute it and/or modify it
@@ -27,23 +27,24 @@
 
 /* Generates low-level multiplication routines over GF(2)[x]. */
 
+/* This code must able to run when cross-compiling, because it _generates
+ * code_ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 
 int main(int argc, char *argv[])
 {
-    unsigned long i;
-    unsigned long w, K, CHOP, REM, fn;
     unsigned long MASK, mask2;
 
     if (argc != 3) {
-	fprintf(stderr, "Usage: %s <wordsize> k\n", argv[0]);
+	fprintf(stderr, "Usage: %s wordsize k\n", argv[0]);
 	exit(1);
     }
 
-    w = atoi(argv[1]);
-    K = atoi(argv[2]);
+    int w = atoi(argv[1]);
+    int K = atoi(argv[2]);
     if (w <= 0 || (w & (w-1)) || w > 64 || K <= 0 || K >= w) {
         fprintf(stderr, "Usage: %s <wordsize> k\n", argv[0]);
         exit(1);
@@ -57,7 +58,7 @@ int main(int argc, char *argv[])
     printf(
 "/* This file is part of the gf2x library.\n"
 "\n"
-"   Copyright 2007, 2008, 2009, 2010, 2011, 2012, 2013\n"
+"   Copyright 2007, 2008, 2009, 2010, 2013, 2015, 2021, 2023\n"
 "   Richard Brent, Pierrick Gaudry, Emmanuel Thome', Paul Zimmermann\n"
 "\n"
 "   This program is free software; you can redistribute it and/or modify it\n"
@@ -96,83 +97,83 @@ int main(int argc, char *argv[])
         "#include \"gf2x/gf2x-small.h\"\n"
         "\n");
 
-    for (fn = 0; fn < 3; fn++) {
+    for (int fn = 0; fn < 3; fn++) {
 	if (fn == 0) {
 	    printf("GF2X_STORAGE_CLASS_mul1 void\n");
-	    printf("gf2x_mul1 (unsigned long *c, unsigned long a, unsigned long b)\n");
+	    printf("gf2x_mul1 (mp_limb_t *c, mp_limb_t a, mp_limb_t b)\n");
 	} else if (fn == 1) {
 		// continue;	/* mul_1_n is no longer used */
-	    printf("GF2X_STORAGE_CLASS_mul_1_n unsigned long\n");
+	    printf("GF2X_STORAGE_CLASS_mul_1_n mp_limb_t\n");
 	    printf
-		("gf2x_mul_1_n (unsigned long *cp, const unsigned long *bp, long sb, unsigned long a)\n");
+		("gf2x_mul_1_n (mp_limb_t *cp, const mp_limb_t *bp, long sb, mp_limb_t a)\n");
 	} else if (fn == 2) {
-	    printf("GF2X_STORAGE_CLASS_addmul_1_n unsigned long\n");
+	    printf("GF2X_STORAGE_CLASS_addmul_1_n mp_limb_t\n");
 	    printf
-		("gf2x_addmul_1_n (unsigned long *dp, const unsigned long *cp, const unsigned long* bp, long sb,\n");
-	    printf("        unsigned long a)\n");
+		("gf2x_addmul_1_n (mp_limb_t *dp, const mp_limb_t *cp, const mp_limb_t* bp, mp_size_t sb,\n");
+	    printf("        mp_limb_t a)\n");
 	}
 	printf("{\n");
 	if (fn > 0) {		/* Mul1/AddMul1 */
-	    printf("   long i;\n");
-	    printf("   unsigned long carry = 0, b;\n");
+	    printf("   mp_limb_t carry = 0;\n");
 	}
-	printf("   unsigned long hi, lo, tmp, A[%lu];\n", 1UL << K);
+	printf("   mp_limb_t hi, lo, tmp, A[%lu];\n", 1UL << K);
 	printf("\n");
 	printf("   A[0] = 0;\t\t");
 	/* do not truncate: fix non-considered bit products afterwards */
 	printf("A[1] = a;\n");
-	for (i = 2u; i < (1u << K); i++) {
+	for (int i = 2u; i < (1u << K); i++) {
 	    if (i % 2 == 0)
-		printf("   A[%lu] = A[%lu] << 1;\t", i, i / 2);
+		printf("   A[%d] = A[%d] << 1;\t", i, i / 2);
 	    else
-		printf("A[%lu] = A[%lu] ^ a;\n", i, i - 1);
+		printf("A[%d] = A[%d] ^ a;\n", i, i - 1);
 	}
 	printf("\n");
 
 	if (fn > 0) {
-	    printf("   for (i = 0; i < sb; i++)\n");
+	    printf("   for (mp_size_t i = 0; i < sb; i++)\n");
 	    printf("     {\n");
-	    printf("       b = bp[i];\n");
+	    printf("       mp_limb_t b = bp[i];\n");
 	}
-	REM = w - 2 * K;
+	int REM = w - 2 * K;
 	MASK = (1UL << K) - 1UL;
+        int CHOP;
 	for (CHOP = 0; CHOP + 2 * K < w; CHOP += 2 * K);
 	CHOP = w - CHOP;
 	/* now 1 <= CHOP <= 2 * K, with w - CHOP multiple of 2K */
 	if (CHOP <= K)		/* one slice is enough for the upper part */
-	    printf("   lo = A[b >> %lu];\n", w - CHOP);
+	    printf("   lo = A[b >> %d];\n", w - CHOP);
 	else			/* two slices for the upper part */
-	    printf("   lo = (A[b >> %lu] << %lu) ^ A[(b >> %lu) & %lu];\n",
+	    printf("   lo = (A[b >> %d] << %d) ^ A[(b >> %d) & %lu];\n",
 		   w - (CHOP - K), K,
 		   w - CHOP, MASK);
-	printf("   hi = lo >> %lu;\n", w - 2 * K);
-	for (i = w - CHOP - 2 * K; i >= 2 * K; i -= 2 * K) {
+	printf("   hi = lo >> %d;\n", w - 2 * K);
+	for (int i = w - CHOP - 2 * K; i >= 2 * K; i -= 2 * K) {
 	    printf
-		("   lo = (lo << %lu) ^ (A[(b >> %lu) & %lu] << %lu) ^ A[(b >> %lu) & %lu];\n",
+		("   lo = (lo << %d) ^ (A[(b >> %d) & %lu] << %d) ^ A[(b >> %d) & %lu];\n",
 		 2 * K, i + K, MASK, K, i, MASK);
-	    printf("   hi = (hi << %lu) | (lo >> %lu);\n", 2 * K, REM);
+	    printf("   hi = (hi << %d) | (lo >> %d);\n", 2 * K, REM);
 	}
 	/* special case for i=0 since a shift of 0 is undefined */
 	printf
-	    ("   lo = (lo << %lu) ^ (A[(b >> %lu) & %lu] << %lu) ^ A[b & %lu];\n",
+	    ("   lo = (lo << %d) ^ (A[(b >> %d) & %lu] << %d) ^ A[b & %lu];\n",
 	     2 * K, K, MASK, K, MASK);
 
 	/* now perform the repair step for 2*K */
 	MASK = 0;
-	for (i = 0; i < w; i += 2 * K)
+	for (int i = 0; i < w; i += 2 * K)
 	    MASK |= 1UL << i;
 	MASK = ~MASK;
 	mask2 = MASK;
 	printf("\n");
-	for (i = 1; i < 2 * K; i++) {
+	for (int i = 1; i < 2 * K; i++) {
 	    /* bit w-i from a was not considered in blocks of
 	       K bits from b for index j >= i */
 	    /* Gaudry's no-branching optimization */
-	    printf("   tmp = -((a >> %lu) & 1);\n", w - i);
+	    printf("   tmp = -((a >> %d) & 1);\n", w - i);
             if (w == 32) {
                 mask2 = (unsigned long) (uint32_t) mask2;
             }
-	    printf("   tmp &= ((b & 0x%lx) >> %lu);\n", mask2, i);
+	    printf("   tmp &= ((b & 0x%lx) >> %d);\n", mask2, i);
 	    printf("   hi = hi ^ tmp;\n");
 	    mask2 = (mask2 << 1) & MASK;
 	}
