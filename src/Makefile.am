@@ -55,9 +55,11 @@ CLEANFILES=
 DISTCLEANFILES=
 BUILT_SOURCES=
 
+# Warning: gen_bb_mul_code must run on the host machine, in case of
+# cross-compiling.
+#
 # EXTRA_PROGRAMS=gen_bb_mul_code
 # gen_bb_mul_code_SOURCES=gen_bb_mul_code.c
-
 gen_bb_mul_code$(EXEEXT_FOR_BUILD): ../lowlevel/gen_bb_mul_code.c
 	$(CC_FOR_BUILD) `test -f '../lowlevel/gen_bb_mul_code.c' || echo '$(srcdir)/'`../lowlevel/gen_bb_mul_code.c -o gen_bb_mul_code$(EXEEXT_FOR_BUILD)
 DISTCLEANFILES += gen_bb_mul_code$(EXEEXT_FOR_BUILD)

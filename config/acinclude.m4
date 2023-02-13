@@ -44,15 +44,17 @@ AC_DEFUN([GF2X_CANONICALIZE_WITHVAL_DIR],[
 AC_DEFUN([GF2X_OPTION_WITH_GMP],[
     AC_ARG_WITH(gmp_include,
        [  --with-gmp-include=DIR  GMP include directory], [
-       GF2X_CANONICALIZE_WITHVAL_DIR([CPPFLAGS="$CPPFLAGS -I$withval"])
-       gmp_include_path="$withval"
+       GF2X_CANONICALIZE_WITHVAL_DIR([
+           CPPFLAGS="$CPPFLAGS -I$withval"
+           gmp_include_path="$withval"
+       ])
       ])
 
     AC_ARG_WITH(gmp_lib,
        [  --with-gmp-lib=DIR      GMP lib directory], [
        GF2X_CANONICALIZE_WITHVAL_DIR([
-       LDFLAGS="$LDFLAGS -L$withval"
-       gmp_lib_path="$withval"
+           LDFLAGS="$LDFLAGS -L$withval"
+           gmp_lib_path="$withval"
        ])
       ])
 
