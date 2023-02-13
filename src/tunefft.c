@@ -252,13 +252,13 @@ int main(int argc, char *argv[])
         i = 1;
 ugly_label:
 	for ( ; i <= 3; i++, K *= 3) {
-	    TIME(t1[i], wantzero(gf2x_mul_fft(c, a, mid, b, mid, K) == 0));
+	    TIME(t1[i], wantzero(gf2x_mul_fft(c, a, mid, b, mid, K)));
             if (tc_takes_too_long) {
                 memcpy(u, c, 2 * maxn * sizeof(unsigned long));
             }
             check(a, mid, b, mid, reference, u, "F1", c);
             if (K >= GF2X_WORDSIZE) {
-                TIME(t2[i], wantzero(gf2x_mul_fft(v, a, mid, b, mid, -K) == 0));
+                TIME(t2[i], wantzero(gf2x_mul_fft(v, a, mid, b, mid, -K)));
                 check(a, mid, b, mid, "F1", c, "F2", v);
             } else {
                 t2[i] = DBL_MAX;
