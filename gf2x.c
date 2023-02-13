@@ -283,7 +283,7 @@ void gf2x_add_n(mp_limb_t *RP, const mp_limb_t *S1P, const
           mp_limb_t *S2P, mp_size_t N)
 {
 #if __GNU_MP_VERSION >= 5
-    mpn_xor_n(RP, S1P, S2P, N);
+    if (N) mpn_xor_n(RP, S1P, S2P, N);
 #else
     for(mp_size_t i = 0 ; i < N ; i++) {
         RP[i] = S1P[i] ^ S2P[i];

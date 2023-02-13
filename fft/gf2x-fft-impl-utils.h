@@ -95,12 +95,12 @@ static inline void XORBIT(mp_limb_t *a, mp_bitcnt_t i, mp_limb_t x)
 
 static inline void Copy(mp_limb_t *a, const mp_limb_t *b, mp_size_t n)
 {
-    mpn_copyi(a, b, n);
+    if (n) mpn_copyi(a, b, n);
 }
 
 static inline void Zero(mp_limb_t *a, mp_size_t n)
 {
-    mpn_zero(a, n);
+    if (n) mpn_zero(a, n);
 }
 
 static inline void Clear(mp_limb_t *a, mp_size_t low, mp_size_t high)
@@ -116,7 +116,7 @@ static inline void Clear(mp_limb_t *a, mp_size_t low, mp_size_t high)
 static inline void AddMod(mp_limb_t *a, const mp_limb_t *b, const mp_limb_t *c,
 		   mp_size_t n)
 {
-    mpn_xor_n(a, b, c, n);
+    if (n) mpn_xor_n(a, b, c, n);
 }
 
 /* a <- b + c + d */
