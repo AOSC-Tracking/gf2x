@@ -73,6 +73,7 @@
 #include <float.h>		/* for DBL_MAX */
 #include <time.h>
 #include <sys/utsname.h>	/* for uname */
+#include <gmp.h>
 #include "gf2x.h"
 #include "gf2x/gf2x-impl.h"
 #include "fft/gf2x-fft-impl-utils.h"
@@ -88,11 +89,11 @@
 
 /* Return the largest m >= n such that a product of m*m words with an FFT of
    length K leads to the same size of pointwise products as with n words.
-   More precisely if f(n) = K/3 * ceil(6*n*GF2X_WORDSIZE/K^2) then m is the
+   More precisely if f(n) = K/3 * ceil(6*n*GMP_LIMB_BITS/K^2) then m is the
    largest integer such that
-   ceil(f(n)/GF2X_WORDSIZE) = ceil(f(m)/GF2X_WORDSIZE).
+   ceil(f(n)/GMP_LIMB_BITS) = ceil(f(m)/GMP_LIMB_BITS).
    In fact we take for m the largest integer such that g(n) = g(m) with
-   g(n) = ceil(6*n*GF2X_WORDSIZE/K^2).
+   g(n) = ceil(6*n*GMP_LIMB_BITS/K^2).
 */
 
 static inline void wantzero(int x)
@@ -104,12 +105,12 @@ static inline void wantzero(int x)
 
 long end_of_stair(long n, long K)
 {
-    long g = 6 * n * GF2X_WORDSIZE;
+    long g = 6 * n * GMP_LIMB_BITS;
 
     g = 1 + (g - 1) / K;	/* ceil(g/K) */
     g = 1 + (g - 1) / K;	/* ceil(g/K^2) */
     g = g * K * K;
-    return g / (6 * GF2X_WORDSIZE);
+    return g / (6 * GMP_LIMB_BITS);
 }
 
 long next_step(long n, long K)
@@ -132,21 +133,16 @@ void usage(int rc)
 
 int main(int argc, char *argv[])
 {
-    long minn, maxn, mid, n, n2, ns, i;
-    long besti;			/* 0 for TC, 1, 2, ... for FFT(K0*3^(bestK-1)) */
-    long bestK;
     long K, K0 = 3;		/* try K0, 3*K0, 9*K0 */
-    double T[4];		/* T[0] is for TC, T[1] for K0, T[2] for 3*K0, T[3] for 9*K0 */
-    double t1[4], t2[4];
-    unsigned long *a, *b, *c, *t, *u, *v;
+    mp_limb_t *a, *b, *c, *t, *u, *v;
     int nsz = 0;
     int tc_takes_too_long = 0;
     const char * reference = "TC";
 
-    maxn = 1000000;		// default
-    minn = GF2X_MUL_FFT_BEGIN_TUNE / 2 + 1;
+    mp_size_t maxn = 1000000;		// default
+    mp_size_t minn = GF2X_MUL_FFT_BEGIN_TUNE / 2 + 1;
 
-    char * progname = argc ? argv[0] : "";
+    const char * progname = argc ? argv[0] : "";
 
     argc--,argv++;
     for( ; argc ; argc--,argv++) {
@@ -205,7 +201,7 @@ int main(int argc, char *argv[])
 	uname(&buf);
 
         /* strip the dirname */
-        char * ptr = strrchr(progname, '/');
+        const char * ptr = strrchr(progname, '/');
         if (ptr) {
             ptr++;
         } else {
@@ -218,12 +214,12 @@ int main(int argc, char *argv[])
 
     printf("Tuning FFT multiplication to wordsize %ld\n\n", maxn);
 
-    a = (unsigned long *) malloc(maxn * sizeof(unsigned long));
-    b = (unsigned long *) malloc(maxn * sizeof(unsigned long));
-    c = (unsigned long *) malloc(2 * maxn * sizeof(unsigned long));
-    u = (unsigned long *) malloc(2 * maxn * sizeof(unsigned long));
-    v = (unsigned long *) malloc(2 * maxn * sizeof(unsigned long));
-    t = (unsigned long *) malloc(gf2x_toomspace(maxn) * sizeof(unsigned long));
+    a = (mp_limb_t *) malloc(maxn * sizeof(mp_limb_t));
+    b = (mp_limb_t *) malloc(maxn * sizeof(mp_limb_t));
+    c = (mp_limb_t *) malloc(2 * maxn * sizeof(mp_limb_t));
+    u = (mp_limb_t *) malloc(2 * maxn * sizeof(mp_limb_t));
+    v = (mp_limb_t *) malloc(2 * maxn * sizeof(mp_limb_t));
+    t = (mp_limb_t *) malloc(gf2x_toomspace(maxn) * sizeof(mp_limb_t));
 
     random_wordstring(a, maxn);
     random_wordstring(b, maxn);
@@ -231,13 +227,16 @@ int main(int argc, char *argv[])
 /* Skip n if (2*n < GF2X_MUL_FFT_BEGIN_TUNE) as this is too small for the FFT */
 
 
-    for (n = minn; n <= maxn;) {
-	n2 = next_step(n, 3 * K0);	// End of interval
+    for (mp_size_t n = minn; n <= maxn;) {
+	mp_size_t n2 = next_step(n, 3 * K0);	// End of interval
 	if (n2 > maxn)		// Only go as far
 	    n2 = maxn;		// as maxn.
-	mid = (n + n2) / 2;	// Mid-point
+	mp_size_t mid = (n + n2) / 2;	// Mid-point
 	printf("%ld..%ld ", n, n2);
 	fflush(stdout);
+
+        double T[4];		/* T[0] is for TC, T[1] for K0, T[2] for 3*K0, T[3] for 9*K0 */
+        double t1[4], t2[4];
 
         if (tc_takes_too_long) {
             T[0] = DBL_MAX;
@@ -246,18 +245,18 @@ int main(int argc, char *argv[])
             printf("TC:%1.1e ", T[0]);
         }
 	fflush(stdout);
-	besti = 0;
-	bestK = 1;
+	int besti = 0;
+	long bestK = 1;
         K = K0;
-        i = 1;
+        int i = 1;
 ugly_label:
 	for ( ; i <= 3; i++, K *= 3) {
 	    TIME(t1[i], wantzero(gf2x_mul_fft(c, a, mid, b, mid, K)));
             if (tc_takes_too_long) {
-                memcpy(u, c, 2 * maxn * sizeof(unsigned long));
+                memcpy(u, c, 2 * maxn * sizeof(mp_limb_t));
             }
             check(a, mid, b, mid, reference, u, "F1", c);
-            if (K >= GF2X_WORDSIZE) {
+            if (K >= GMP_LIMB_BITS) {
                 TIME(t2[i], wantzero(gf2x_mul_fft(v, a, mid, b, mid, -K)));
                 check(a, mid, b, mid, "F1", c, "F2", v);
             } else {
@@ -316,7 +315,7 @@ ugly_label:
         }
 
 	/* go to next size */
-	ns = n;
+	mp_size_t ns = n;
 	n = next_step(n, 3 * K0);	/* middle value of K */
 	if (n > n2)
 	    n = n2;		/* end of last stair if K0 increased */
