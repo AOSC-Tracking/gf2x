@@ -60,9 +60,9 @@
 
 #if (defined(DEBUG) || defined(DEBUG_LSHIFT) || defined(DEBUG_MULMOD))
 
-static void dump(const mp_limb_t *a, mp_size_t n)
+static void dump(const mp_limb_t *a, size_t n)
 {
-    for (mp_size_t i = 0; i < n; i++) {
+    for (size_t i = 0; i < n; i++) {
 	printf("+%lu*X^%lu", a[i], i);
 	if ((i + 1) % 3 == 0)
 	    printf("\n");
@@ -552,7 +552,7 @@ static inline mp_size_t compute_np(mp_size_t M, mp_size_t K)
 // The high part of c (bits N to GF2X_WORDSIZE*cn) are cleared.
 // RPB 20070429
 
-static void wrap(mp_limb_t *c, mp_size_t bits_c, mp_size_t N)
+static void wrap(mp_limb_t *c, mp_bitcnt_t bits_c, mp_size_t N)
 {
     mp_size_t i;
     mp_size_t Nw = I(N);
@@ -582,7 +582,7 @@ static void wrap(mp_limb_t *c, mp_size_t bits_c, mp_size_t N)
     Clear(c, Nw + 1, cn);
 }
 
-static void split_reconstruct(mp_limb_t * c, mp_size_t bits_c, mp_size_t shift, mp_limb_t * c1, mp_limb_t * c2, mp_size_t cn, mp_size_t K, mp_size_t m1)
+static void split_reconstruct(mp_limb_t * c, mp_bitcnt_t bits_c, mp_size_t shift, mp_limb_t * c1, mp_limb_t * c2, mp_size_t cn, mp_size_t K, mp_size_t m1)
 {
     mp_size_t n = GF2X_WORDSIZE * cn;	// Max bit-size of full product
     mp_size_t delta = K;		// delta = n1 - n2;
@@ -663,7 +663,7 @@ static void split_reconstruct(mp_limb_t * c, mp_size_t bits_c, mp_size_t shift, 
 
 /** now the external calls for the gf2x_ternary_fft interface **/
 
-mp_size_t gf2x_ternary_fft_transform_size(gf2x_ternary_fft_info_srcptr o)
+size_t gf2x_ternary_fft_transform_size(gf2x_ternary_fft_info_srcptr o)
 {
     mp_size_t K = o->K;
     if (K == 0) {
@@ -676,17 +676,19 @@ mp_size_t gf2x_ternary_fft_transform_size(gf2x_ternary_fft_info_srcptr o)
          * size is made only of blocks corresponding to size m1. But yes,
          * half with m1 and half with m2 would make sense. But wouldn't
          * change the picture so much anyway.
+         *
+         * FIXME: don't we want to negate o->K ?
          */
         return 4 * o->K * compute_np(o->M, o->K);
     }
 }
 
-void gf2x_ternary_fft_zero(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr ptr, mp_size_t n)
+void gf2x_ternary_fft_zero(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr ptr, size_t n)
 {
     memset(ptr, 0, n * gf2x_ternary_fft_transform_size(o) * sizeof(gf2x_ternary_fft_elt));
 }
 
-void gf2x_ternary_fft_cpy(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr y, gf2x_ternary_fft_srcptr x, mp_size_t n)
+void gf2x_ternary_fft_cpy(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr y, gf2x_ternary_fft_srcptr x, size_t n)
 {
     memcpy(y, x, n * gf2x_ternary_fft_transform_size(o) * sizeof(gf2x_ternary_fft_elt));
 }
@@ -701,18 +703,18 @@ gf2x_ternary_fft_srcptr gf2x_ternary_fft_get_const(gf2x_ternary_fft_info_srcptr 
     return ptr + k * gf2x_ternary_fft_transform_size(o);
 }
 
-gf2x_ternary_fft_ptr gf2x_ternary_fft_alloc(gf2x_ternary_fft_info_srcptr o, mp_size_t n)
+gf2x_ternary_fft_ptr gf2x_ternary_fft_alloc(gf2x_ternary_fft_info_srcptr o, size_t n)
 {
     return malloc(n * gf2x_ternary_fft_transform_size(o) * sizeof(gf2x_ternary_fft_elt));
 }
 
-void gf2x_ternary_fft_free(gf2x_ternary_fft_info_srcptr o GF2X_MAYBE_UNUSED, gf2x_ternary_fft_ptr ptr, mp_size_t n GF2X_MAYBE_UNUSED)
+void gf2x_ternary_fft_free(gf2x_ternary_fft_info_srcptr o GF2X_MAYBE_UNUSED, gf2x_ternary_fft_ptr ptr, size_t n GF2X_MAYBE_UNUSED)
 {
     free(ptr);
 }
 
-static int gf2x_ternary_fft_dft_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_size_t bits_a, mp_size_t M, gf2x_ternary_fft_ptr temp1) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
-static int gf2x_ternary_fft_dft_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_size_t bits_a, mp_size_t M, gf2x_ternary_fft_ptr temp1)
+static int gf2x_ternary_fft_dft_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_bitcnt_t bits_a, mp_size_t M, gf2x_ternary_fft_ptr temp1) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
+static int gf2x_ternary_fft_dft_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_bitcnt_t bits_a, mp_size_t M, gf2x_ternary_fft_ptr temp1)
 {
     mp_size_t K = o->K;
     mp_size_t Mp = CEIL(M, K / 3);	// ceil(M/(K/3))
@@ -733,8 +735,8 @@ static int gf2x_ternary_fft_dft_inner(gf2x_ternary_fft_info_srcptr o, gf2x_terna
     return rc;
 }
 
-static int gf2x_ternary_fft_dft_inner_split(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_size_t bits_a, mp_size_t M, mp_limb_t * buf, mp_size_t bufsize, gf2x_ternary_fft_ptr temp1) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
-static int gf2x_ternary_fft_dft_inner_split(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_size_t bits_a, mp_size_t M, mp_limb_t * buf, mp_size_t bufsize, gf2x_ternary_fft_ptr temp1)
+static int gf2x_ternary_fft_dft_inner_split(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_bitcnt_t bits_a, mp_size_t M, mp_limb_t * buf, mp_size_t bufsize, gf2x_ternary_fft_ptr temp1) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
+static int gf2x_ternary_fft_dft_inner_split(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_bitcnt_t bits_a, mp_size_t M, mp_limb_t * buf, mp_size_t bufsize, gf2x_ternary_fft_ptr temp1)
 {
     mp_size_t K = o->K;
     mp_size_t N = K * M;
@@ -751,7 +753,7 @@ static int gf2x_ternary_fft_dft_inner_split(gf2x_ternary_fft_info_srcptr o, gf2x
 }
 
 /* bits_a is a number of BITS */
-int gf2x_ternary_fft_dft(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_size_t bits_a, gf2x_ternary_fft_ptr temp1)
+int gf2x_ternary_fft_dft(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr, const mp_limb_t * a, mp_bitcnt_t bits_a, gf2x_ternary_fft_ptr temp1)
 {
     // bits_a is a number of BITS.
     if (o->K == 0) {
@@ -788,9 +790,7 @@ int gf2x_ternary_fft_dft(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tr
     }
 }
 
-#if 0 && defined(__GNU_MP__) /* we don't want a gmp dependency... */
-/* annoying. */
-static void gf2x_ternary_fft_fill_random_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr x, mp_size_t n, mp_size_t M, gmp_randstate_t rstate)
+static void gf2x_ternary_fft_fill_random_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr x, mp_size_t M, gmp_randstate_t rstate)
 {
     mp_size_t K = o->K;
     mp_size_t Np = compute_Np(M, K);
@@ -815,10 +815,11 @@ static inline void mpn_randomb_bits (mp_limb_t *rp, gmp_randstate_t rstate, mp_b
     mpz_urandomb(dummy, rstate, N);
 }
 
-void gf2x_ternary_fft_fill_random(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr x, mp_size_t n, mp_size_t M, gmp_randstate_t rstate)
-
-    for(mp_size_t i = 0 ; i < n ; i++) {
-        gf2x_ternary_fft_ptr rp = gf2x_ternary_fft_get(o, x, k);
+void gf2x_ternary_fft_fill_random(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr x, size_t n, gmp_randstate_t rstate)
+{
+    size_t M = o->M;
+    for(size_t i = 0 ; i < n ; i++) {
+        gf2x_ternary_fft_ptr rp = gf2x_ternary_fft_get(o, x, i);
         if (o->K == 0) {
             mpn_randomb_bits(rp, rstate, W(o->bits_a + o->bits_b - 1));
         } else if (!o->split){
@@ -834,7 +835,6 @@ void gf2x_ternary_fft_fill_random(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_f
         }
     }
 }
-#endif
 
 static int gf2x_ternary_fft_compose_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tc, gf2x_ternary_fft_srcptr ta, gf2x_ternary_fft_srcptr tb, mp_size_t M, gf2x_ternary_fft_ptr temp2) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
 static int gf2x_ternary_fft_compose_inner(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tc, gf2x_ternary_fft_srcptr ta, gf2x_ternary_fft_srcptr tb, mp_size_t M, gf2x_ternary_fft_ptr temp2)
@@ -896,7 +896,7 @@ void gf2x_ternary_fft_add(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr t
     }
 }
 
-int gf2x_ternary_fft_addcompose_n(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tc, gf2x_ternary_fft_srcptr * ta, gf2x_ternary_fft_srcptr * tb, mp_size_t n, gf2x_ternary_fft_ptr temp2, gf2x_ternary_fft_ptr temp1 GF2X_MAYBE_UNUSED)
+int gf2x_ternary_fft_addcompose_n(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft_ptr tc, gf2x_ternary_fft_srcptr * ta, gf2x_ternary_fft_srcptr * tb, size_t n, gf2x_ternary_fft_ptr temp2, gf2x_ternary_fft_ptr temp1 GF2X_MAYBE_UNUSED)
 {
     /* TODO: Write an AddMulMod, which is the only missing bit that
      * prevents us from avoiding this temp allocation.
@@ -904,7 +904,7 @@ int gf2x_ternary_fft_addcompose_n(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_f
     gf2x_ternary_fft_ptr t = gf2x_ternary_fft_alloc(o, 1);
     if (t == NULL) return GF2X_ERROR_OUT_OF_MEMORY;
     int rc = 0;
-    for(mp_size_t k = 0 ; k < n ; k++) {
+    for(size_t k = 0 ; k < n ; k++) {
         rc = gf2x_ternary_fft_compose(o, t, ta[k], tb[k], temp2);
         if (rc < 0) break;
         gf2x_ternary_fft_add(o, tc, tc, t);
@@ -918,8 +918,8 @@ int gf2x_ternary_fft_addcompose(gf2x_ternary_fft_info_srcptr o, gf2x_ternary_fft
     return gf2x_ternary_fft_addcompose_n(o, tc, &ta, &tb, 1, temp2, temp1);
 }
 
-static int gf2x_ternary_fft_ift_inner(gf2x_ternary_fft_info_srcptr o, mp_limb_t * a, mp_size_t bits_a, gf2x_ternary_fft_ptr tr, mp_size_t M, gf2x_ternary_fft_ptr temp1) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
-int gf2x_ternary_fft_ift_inner(gf2x_ternary_fft_info_srcptr o, mp_limb_t * a, mp_size_t bits_a, gf2x_ternary_fft_ptr tr, mp_size_t M, gf2x_ternary_fft_ptr temp1)
+static int gf2x_ternary_fft_ift_inner(gf2x_ternary_fft_info_srcptr o, mp_limb_t * a, mp_bitcnt_t bits_a, gf2x_ternary_fft_ptr tr, mp_size_t M, gf2x_ternary_fft_ptr temp1) GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
+int gf2x_ternary_fft_ift_inner(gf2x_ternary_fft_info_srcptr o, mp_limb_t * a, mp_bitcnt_t bits_a, gf2x_ternary_fft_ptr tr, mp_size_t M, gf2x_ternary_fft_ptr temp1)
 {
     mp_size_t K = o->K;
     mp_size_t Mp = CEIL(M, K / 3);	// ceil(M/(K/3))
@@ -968,7 +968,7 @@ int gf2x_ternary_fft_ift_inner(gf2x_ternary_fft_info_srcptr o, mp_limb_t * a, mp
     return rc;
 }
 
-int gf2x_ternary_fft_ift(gf2x_ternary_fft_info_srcptr o, mp_limb_t * c, mp_size_t bits_c, gf2x_ternary_fft_ptr tr, gf2x_ternary_fft_ptr temp1)
+int gf2x_ternary_fft_ift(gf2x_ternary_fft_info_srcptr o, mp_limb_t * c, mp_bitcnt_t bits_c, gf2x_ternary_fft_ptr tr, gf2x_ternary_fft_ptr temp1)
 {
     if (o->K == 0) {
         CopyBitsRsh(c, tr, bits_c, o->mp_shift);
@@ -1099,7 +1099,7 @@ int gf2x_ternary_fft_info_adjust(
 // depends on proper tuning, we ask for it to be provided by the caller.
 // Negative values of K mean to use FFT2.
 
-static int gf2x_ternary_fft_info_init_common(gf2x_ternary_fft_info_ptr o, mp_size_t bits_a, mp_size_t bits_b, mp_size_t shift)
+static int gf2x_ternary_fft_info_init_common(gf2x_ternary_fft_info_ptr o, mp_bitcnt_t bits_a, mp_bitcnt_t bits_b, mp_size_t shift)
 {
     o->bits_a = bits_a;
     o->bits_b = bits_b;
@@ -1160,12 +1160,12 @@ static int gf2x_ternary_fft_info_init_common(gf2x_ternary_fft_info_ptr o, mp_siz
     return rc;
 }
 
-int gf2x_ternary_fft_info_init(gf2x_ternary_fft_info_ptr o, mp_size_t bits_a, mp_size_t bits_b)
+int gf2x_ternary_fft_info_init(gf2x_ternary_fft_info_ptr o, mp_bitcnt_t bits_a, mp_bitcnt_t bits_b)
 {
     return gf2x_ternary_fft_info_init_common(o, bits_a, bits_b, 0);
 }
 
-int gf2x_ternary_fft_info_init_mp(gf2x_ternary_fft_info_ptr o, mp_size_t bits_a, mp_size_t bits_b)
+int gf2x_ternary_fft_info_init_mp(gf2x_ternary_fft_info_ptr o, mp_bitcnt_t bits_a, mp_bitcnt_t bits_b)
 {
     return gf2x_ternary_fft_info_init_common(o, bits_a, bits_b, MIN(bits_a, bits_b) - 1);
 }
@@ -1198,14 +1198,14 @@ int gf2x_ternary_fft_info_copy(
 
 void gf2x_ternary_fft_info_get_alloc_sizes(
         gf2x_ternary_fft_info_srcptr o,
-        mp_size_t sizes[3])
+        size_t sizes[3])
 {
     sizes[0] = gf2x_ternary_fft_transform_size(o) * sizeof(gf2x_ternary_fft_elt);
     if (o->K == 0) {
         sizes[1] = sizes[2] = 0;
     } else {
-        mp_size_t np = compute_np(o->M, o->K);
-        mp_size_t i = gf2x_toomspace(2 * np);
+        size_t np = compute_np(o->M, o->K);
+        size_t i = gf2x_toomspace(2 * np);
         if (i < 2 * np)
             i = 2 * np;
         sizes[1] = (4 * np + i) * sizeof(gf2x_ternary_fft_elt);
@@ -1275,7 +1275,7 @@ int gf2x_mul_fft(mp_limb_t *c, const mp_limb_t *a, mp_size_t an,
         return -1;
     }
 
-    mp_size_t sizes[3];
+    size_t sizes[3];
     gf2x_ternary_fft_info_get_alloc_sizes(o, sizes);
     gf2x_ternary_fft_ptr temp = malloc(MAX(sizes[1], sizes[2]));
     if (temp == NULL) {

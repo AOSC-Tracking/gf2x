@@ -64,10 +64,6 @@
 #define iceildiv(x,y) ((x) == 0 ? 0 : ((x)-1)/(y)+1)
 #endif
 
-#ifndef ULONG_BITS
-#define ULONG_BITS      ((int) (sizeof(unsigned long) * CHAR_BIT))
-#endif
-
 /* Checks the different FFT codes, and see whether they give any
  * consistent results.
  *
@@ -109,7 +105,7 @@ void usage()
     fprintf(stderr, "Usage: ./gf2x_fft_check [-a <max bits of a>] [-b <max bits of b>] [-nr <nreps per size>] [-seed <random seed>] [-m] [-mul] [-mp]\n");
 }
 
-void display(const char * text, unsigned long * f, size_t nf)
+void display(const char * text, mp_limb_t * f, size_t nf)
 {
     printf("%s:=[", text);
     for(size_t i = 0 ; i < nf ; i++) {
@@ -132,10 +128,10 @@ unsigned long rand2_ulong()
     unsigned long bit = r & 1UL;
     unsigned long res = -r;
     unsigned int k = 0;
-    for( ; (1 << k) < ULONG_BITS ; k++);
+    for( ; (1 << k) < GMP_LIMB_BITS ; k++);
     r >>= 1;
     for(unsigned int i = 0 ; i < 4 ; i++) {
-        unsigned int chunksize = 1 + (r & (ULONG_BITS - 1));
+        unsigned int chunksize = 1 + (r & (GMP_LIMB_BITS - 1));
         bit = !bit;
         res += bit;
         r >>= k;
@@ -153,15 +149,15 @@ unsigned long rand2_ulong()
 #define CHOP_HEAD(P) do {                                               \
         for(size_t i = 0 ; i < nw ## P ; i++)                           \
             P[i] = rand2_ulong();                                       \
-        if (n ## P % ULONG_BITS)                                        \
-            P[nw ## P-1] &= (1UL << (n ## P % ULONG_BITS)) - 1; \
+        if (n ## P % GMP_LIMB_BITS)                                        \
+            P[nw ## P-1] &= (1UL << (n ## P % GMP_LIMB_BITS)) - 1; \
 } while (0)
 
 #define ALLOC1(E,x) E ## _ptr E ## _ ## x = E ## _alloc(E, 1)
 
 #define SETUP(E)                                         \
-    unsigned long * E ## _h = malloc(nwh * sizeof(unsigned long));      \
-    unsigned long * E ## _hx = malloc(nwhx * sizeof(unsigned long));    \
+    mp_limb_t * E ## _h = malloc(nwh * sizeof(mp_limb_t));      \
+    mp_limb_t * E ## _hx = malloc(nwhx * sizeof(mp_limb_t));    \
     E ## _info_copy(E ## _copy, E);                             \
     size_t E ## _fft_sizes[3];                                  \
     E ## _info_get_alloc_sizes(E, E ## _fft_sizes);             \
@@ -196,8 +192,8 @@ unsigned long rand2_ulong()
 
 #define display_full_transform(E, P) do {                               \
         display(#E "_t" #P,                                             \
-            (unsigned long *) E ## _t ## P,                             \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long));   \
+            (mp_limb_t *) E ## _t ## P,                             \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t));   \
         printf("T" #P ":=Zseq_to_Lseq(" #E "_t" #P ");\n");             \
 } while (0)
 
@@ -298,14 +294,14 @@ unsigned long rand2_ulong()
 #define DO_ift_hx(E) DO_ift(E, hx)
 
 #define EXTRA_DISPLAY(E)  do {                                          \
-    display(#E "_tf1", (unsigned long *) E ## _tf1,                     \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long));   \
-    display(#E "_tg1", (unsigned long *) E ## _tg1,                       \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long)); \
-    display(#E "_tf2", (unsigned long *) E ## _tf2,                       \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long)); \
-    display(#E "_tg2", (unsigned long *) E ## _tg2,                       \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long)); \
+    display(#E "_tf1", (mp_limb_t *) E ## _tf1,                     \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t));   \
+    display(#E "_tg1", (mp_limb_t *) E ## _tg1,                       \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t)); \
+    display(#E "_tf2", (mp_limb_t *) E ## _tf2,                       \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t)); \
+    display(#E "_tg2", (mp_limb_t *) E ## _tg2,                       \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t)); \
 } while (0)
 // Either th and thx are different, meaning that addcompose and
 // addcompose_n disagree -- in which case we want to print them both.
@@ -313,10 +309,10 @@ unsigned long rand2_ulong()
 // invalidates th and thx in most cases. In the latter case, we're of
 // course better off not printing any data.
 #define EXTRA_DISPLAY_TH_THX(E)  do {                                           \
-    display(#E "_th",  (unsigned long *) E ## _th,                      \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long)); \
-    display(#E "_thx",  (unsigned long *) E ## _thx,                    \
-            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(unsigned long));   \
+    display(#E "_th",  (mp_limb_t *) E ## _th,                      \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t)); \
+    display(#E "_thx",  (mp_limb_t *) E ## _thx,                    \
+            E ## _transform_size(E) * sizeof(E ## _elt) / sizeof(mp_limb_t));   \
 } while (0)
 
 #define FREE1(E, x) do {                                                \
@@ -337,13 +333,13 @@ unsigned long rand2_ulong()
 } while (0)
 
 #define CHECK_SELF_ADDCOMPOSE_N_CONSISTENCY(E) do {                     \
-    if (memcmp(E ## _h, E ## _hx, nwh * sizeof(unsigned long)) != 0) {  \
+    if (memcmp(E ## _h, E ## _hx, nwh * sizeof(mp_limb_t)) != 0) {  \
         fprintf(stderr, #E " != " #E "x "                               \
                 "(addcompose_n consistency) for "                       \
                 "-%s -a %zu -b %zu -seed %u\n",                         \
                 __func__ + 8,                                           \
                 nf,ng,seed);                                            \
-        printf("w:=%d;\n", (int) ULONG_BITS);                           \
+        printf("w:=%d;\n", (int) GMP_LIMB_BITS);                           \
         display("f1",f1,nwf1);                                          \
         display("g1",g1,nwg1);                                          \
         display("f2",f2,nwf2);                                          \
@@ -359,13 +355,13 @@ unsigned long rand2_ulong()
 } while (0)
 
 #define CHECK_CROSS_CONSISTENCY(E, F) do {                              \
-    if (memcmp(F ## _h, E ## _h, nwh * sizeof(unsigned long)) != 0) {   \
+    if (memcmp(F ## _h, E ## _h, nwh * sizeof(mp_limb_t)) != 0) {   \
         fprintf(stderr, #F " != " #E " "                                \
                 "(cross check) for "                                    \
                 "-%s -a %zu -b %zu -seed %u\n",                         \
                 __func__ + 8,                                           \
                 nf,ng,seed);                                            \
-        printf("w:=%d;\n", (int) ULONG_BITS);                           \
+        printf("w:=%d;\n", (int) GMP_LIMB_BITS);                           \
         display("f1",f1,nwf1);                                          \
         display("g1",g1,nwg1);                                          \
         display("f2",f2,nwf2);                                          \
@@ -464,7 +460,7 @@ void print_context_gf2x_fake_fft(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED)
             "\n\n/* fake fft (transform == identity) */\n"
             "clear;\n"
             , stdout);
-    printf("w:=%d;\n", (int) ULONG_BITS);
+    printf("w:=%d;\n", (int) GMP_LIMB_BITS);
     fputs(
             "KP<x>:=PolynomialRing(GF(2));\n"
             "Zseq_to_KP:=func<f|Polynomial(GF(2),&cat[Intseq(x,2,w):x in f])>;\n"
@@ -503,7 +499,7 @@ void print_context_gf2x_cantor_fft(gf2x_cantor_fft_info_srcptr p GF2X_MAYBE_UNUS
 #else
 #error "GF2X_CANTOR_BASE_FIELD_SIZE must be either 0 or 64"
 #endif
-    printf("w:=%d;\n", (int) ULONG_BITS);
+    printf("w:=%d;\n", (int) GMP_LIMB_BITS);
     printf("fft_k:=%d;\n",p->k);
     fputs(
         "ks:=Degree(L) div 2;\n"
@@ -552,7 +548,7 @@ void print_context_gf2x_ternary_fft(gf2x_ternary_fft_info_srcptr p GF2X_MAYBE_UN
             "\n\n/* Schonhage ternary fft */\n"
             "clear;\n"
             , stdout);
-    printf("w:=%d;\n", (int) ULONG_BITS);
+    printf("w:=%d;\n", (int) GMP_LIMB_BITS);
     if (p->K == 0) {
         printf("/* fall back to plain */\n");
         print_context_gf2x_fake_fft(NULL);
@@ -734,18 +730,18 @@ int docheck_mul(size_t nf, size_t ng, int nrep)
     unsigned int nh = nf + ng - 1;
     unsigned int nhx = nh;
 
-    size_t nwf1 = iceildiv(nf1, ULONG_BITS);
-    size_t nwg1 = iceildiv(ng1, ULONG_BITS);
-    size_t nwf2 = iceildiv(nf2, ULONG_BITS);
-    size_t nwg2 = iceildiv(ng2, ULONG_BITS);
+    mp_size_t nwf1 = iceildiv(nf1, GMP_LIMB_BITS);
+    mp_size_t nwg1 = iceildiv(ng1, GMP_LIMB_BITS);
+    mp_size_t nwf2 = iceildiv(nf2, GMP_LIMB_BITS);
+    mp_size_t nwg2 = iceildiv(ng2, GMP_LIMB_BITS);
 
-    size_t nwh = iceildiv(nh, ULONG_BITS);
+    mp_size_t nwh = iceildiv(nh, GMP_LIMB_BITS);
     size_t nwhx = nwh;
 
-    unsigned long * f1 = malloc(nwf1 * sizeof(unsigned long));
-    unsigned long * g1 = malloc(nwg1 * sizeof(unsigned long));
-    unsigned long * f2 = malloc(nwf2 * sizeof(unsigned long));
-    unsigned long * g2 = malloc(nwg2 * sizeof(unsigned long));
+    mp_limb_t * f1 = malloc(nwf1 * sizeof(mp_limb_t));
+    mp_limb_t * g1 = malloc(nwg1 * sizeof(mp_limb_t));
+    mp_limb_t * f2 = malloc(nwf2 * sizeof(mp_limb_t));
+    mp_limb_t * g2 = malloc(nwg2 * sizeof(mp_limb_t));
 
     unsigned int seed;
     for(int i = 0 ; i < nrep ; i++) {
@@ -788,9 +784,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "f1",
-			(unsigned long *) gf2x_ternary_fft_tf1,
+			(mp_limb_t *) gf2x_ternary_fft_tf1,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "f1" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "f1"
 		       ");\n");
 	    } while (0);
@@ -811,9 +807,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "g1",
-			(unsigned long *) gf2x_ternary_fft_tg1,
+			(mp_limb_t *) gf2x_ternary_fft_tg1,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "g1" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "g1"
 		       ");\n");
 	    } while (0);
@@ -834,9 +830,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "f2",
-			(unsigned long *) gf2x_ternary_fft_tf2,
+			(mp_limb_t *) gf2x_ternary_fft_tf2,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "f2" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "f2"
 		       ");\n");
 	    } while (0);
@@ -857,9 +853,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "g2",
-			(unsigned long *) gf2x_ternary_fft_tg2,
+			(mp_limb_t *) gf2x_ternary_fft_tg2,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "g2" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "g2"
 		       ");\n");
 	    } while (0);
@@ -872,9 +868,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "h",
-			(unsigned long *) gf2x_ternary_fft_th,
+			(mp_limb_t *) gf2x_ternary_fft_th,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "h" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "h"
 		       ");\n");
 	    } while (0);
@@ -890,9 +886,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "h",
-			(unsigned long *) gf2x_ternary_fft_th,
+			(mp_limb_t *) gf2x_ternary_fft_th,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "h" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "h"
 		       ");\n");
 	    } while (0);
@@ -904,9 +900,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "h",
-			(unsigned long *) gf2x_ternary_fft_th,
+			(mp_limb_t *) gf2x_ternary_fft_th,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "h" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "h"
 		       ");\n");
 	    } while (0);
@@ -922,9 +918,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "h",
-			(unsigned long *) gf2x_ternary_fft_th,
+			(mp_limb_t *) gf2x_ternary_fft_th,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "h" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "h"
 		       ");\n");
 	    } while (0);
@@ -943,9 +939,9 @@ do {
 		   "_th has has undergone ift now */\n");
 	    do {
 		display("gf2x_ternary_fft" "_t" "h",
-			(unsigned long *) gf2x_ternary_fft_th,
+			(mp_limb_t *) gf2x_ternary_fft_th,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "h" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "h"
 		       ");\n");
 	    } while (0);
@@ -990,9 +986,9 @@ do {
 	if (magma) {
 	    do {
 		display("gf2x_ternary_fft" "_t" "hx",
-			(unsigned long *) gf2x_ternary_fft_thx,
+			(mp_limb_t *) gf2x_ternary_fft_thx,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "hx" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "hx"
 		       ");\n");
 	    } while (0);
@@ -1012,9 +1008,9 @@ do {
 		   "_th has has undergone ift now */\n");
 	    do {
 		display("gf2x_ternary_fft" "_t" "hx",
-			(unsigned long *) gf2x_ternary_fft_thx,
+			(mp_limb_t *) gf2x_ternary_fft_thx,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		printf("T" "hx" ":=Zseq_to_Lseq(" "gf2x_ternary_fft" "_t" "hx"
 		       ");\n");
 	    } while (0);
@@ -1051,13 +1047,13 @@ do {
     do {
 	if (memcmp
 	    (gf2x_ternary_fft_h, gf2x_ternary_fft_hx,
-	     nwh * sizeof(unsigned long)) != 0) {
+	     nwh * sizeof(mp_limb_t)) != 0) {
 	    fprintf(stderr,
 		    "gf2x_ternary_fft" " != " "gf2x_ternary_fft" "x "
 		    "(addcompose_n consistency) for "
 		    "-%s -a %zu -b %zu -seed %u\n", __func__ + 8, nf, ng,
 		    seed);
-	    printf("w:=%d;\n", (int) ULONG_BITS);
+	    printf("w:=%d;\n", (int) GMP_LIMB_BITS);
 	    display("f1", f1, nwf1);
 	    display("g1", g1, nwg1);
 	    display("f2", f2, nwf2);
@@ -1066,31 +1062,31 @@ do {
 	    display("gf2x_ternary_fft" "_hx", gf2x_ternary_fft_hx, nwh);
 	    do {
 		display("gf2x_ternary_fft" "_tf1",
-			(unsigned long *) gf2x_ternary_fft_tf1,
+			(mp_limb_t *) gf2x_ternary_fft_tf1,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_tg1",
-			(unsigned long *) gf2x_ternary_fft_tg1,
+			(mp_limb_t *) gf2x_ternary_fft_tg1,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_tf2",
-			(unsigned long *) gf2x_ternary_fft_tf2,
+			(mp_limb_t *) gf2x_ternary_fft_tf2,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_tg2",
-			(unsigned long *) gf2x_ternary_fft_tg2,
+			(mp_limb_t *) gf2x_ternary_fft_tg2,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 	    } while (0);
 	    do {
 		display("gf2x_ternary_fft" "_th",
-			(unsigned long *) gf2x_ternary_fft_th,
+			(mp_limb_t *) gf2x_ternary_fft_th,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_thx",
-			(unsigned long *) gf2x_ternary_fft_thx,
+			(mp_limb_t *) gf2x_ternary_fft_thx,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 	    } while (0);
 	    fflush(stdout);
 	    fflush(stderr);
@@ -1100,12 +1096,12 @@ do {
     do {
 	if (memcmp
 	    (gf2x_fake_fft_h, gf2x_ternary_fft_h,
-	     nwh * sizeof(unsigned long)) != 0) {
+	     nwh * sizeof(mp_limb_t)) != 0) {
 	    fprintf(stderr,
 		    "gf2x_fake_fft" " != " "gf2x_ternary_fft" " "
 		    "(cross check) for " "-%s -a %zu -b %zu -seed %u\n",
 		    __func__ + 8, nf, ng, seed);
-	    printf("w:=%d;\n", (int) ULONG_BITS);
+	    printf("w:=%d;\n", (int) GMP_LIMB_BITS);
 	    display("f1", f1, nwf1);
 	    display("g1", g1, nwg1);
 	    display("f2", f2, nwf2);
@@ -1114,39 +1110,39 @@ do {
 	    display("gf2x_ternary_fft" "_h", gf2x_ternary_fft_h, nwh);
 	    do {
 		display("gf2x_fake_fft" "_tf1",
-			(unsigned long *) gf2x_fake_fft_tf1,
+			(mp_limb_t *) gf2x_fake_fft_tf1,
 			gf2x_fake_fft_transform_size(gf2x_fake_fft) *
-			sizeof(gf2x_fake_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_fake_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_fake_fft" "_tg1",
-			(unsigned long *) gf2x_fake_fft_tg1,
+			(mp_limb_t *) gf2x_fake_fft_tg1,
 			gf2x_fake_fft_transform_size(gf2x_fake_fft) *
-			sizeof(gf2x_fake_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_fake_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_fake_fft" "_tf2",
-			(unsigned long *) gf2x_fake_fft_tf2,
+			(mp_limb_t *) gf2x_fake_fft_tf2,
 			gf2x_fake_fft_transform_size(gf2x_fake_fft) *
-			sizeof(gf2x_fake_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_fake_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_fake_fft" "_tg2",
-			(unsigned long *) gf2x_fake_fft_tg2,
+			(mp_limb_t *) gf2x_fake_fft_tg2,
 			gf2x_fake_fft_transform_size(gf2x_fake_fft) *
-			sizeof(gf2x_fake_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_fake_fft_elt) / sizeof(mp_limb_t));
 	    } while (0);
 	    do {
 		display("gf2x_ternary_fft" "_tf1",
-			(unsigned long *) gf2x_ternary_fft_tf1,
+			(mp_limb_t *) gf2x_ternary_fft_tf1,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_tg1",
-			(unsigned long *) gf2x_ternary_fft_tg1,
+			(mp_limb_t *) gf2x_ternary_fft_tg1,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_tf2",
-			(unsigned long *) gf2x_ternary_fft_tf2,
+			(mp_limb_t *) gf2x_ternary_fft_tf2,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 		display("gf2x_ternary_fft" "_tg2",
-			(unsigned long *) gf2x_ternary_fft_tg2,
+			(mp_limb_t *) gf2x_ternary_fft_tg2,
 			gf2x_ternary_fft_transform_size(gf2x_ternary_fft) *
-			sizeof(gf2x_ternary_fft_elt) / sizeof(unsigned long));
+			sizeof(gf2x_ternary_fft_elt) / sizeof(mp_limb_t));
 	    } while (0);
 	    fflush(stdout);
 	    fflush(stderr);
@@ -1181,18 +1177,18 @@ int docheck_mp(size_t nf, size_t ng, int nrep)
     unsigned int nh = MAX(nf, ng) - MIN(nf, ng) + 1;
     unsigned int nhx = nh;
 
-    size_t nwf1 = iceildiv(nf1, ULONG_BITS);
-    size_t nwg1 = iceildiv(ng1, ULONG_BITS);
-    size_t nwf2 = iceildiv(nf2, ULONG_BITS);
-    size_t nwg2 = iceildiv(ng2, ULONG_BITS);
+    size_t nwf1 = iceildiv(nf1, GMP_LIMB_BITS);
+    size_t nwg1 = iceildiv(ng1, GMP_LIMB_BITS);
+    size_t nwf2 = iceildiv(nf2, GMP_LIMB_BITS);
+    size_t nwg2 = iceildiv(ng2, GMP_LIMB_BITS);
 
-    size_t nwh = iceildiv(nh, ULONG_BITS);
+    size_t nwh = iceildiv(nh, GMP_LIMB_BITS);
     size_t nwhx = nwh;
 
-    unsigned long * f1 = malloc(nwf1 * sizeof(unsigned long));
-    unsigned long * g1 = malloc(nwg1 * sizeof(unsigned long));
-    unsigned long * f2 = malloc(nwf2 * sizeof(unsigned long));
-    unsigned long * g2 = malloc(nwg2 * sizeof(unsigned long));
+    mp_limb_t * f1 = malloc(nwf1 * sizeof(mp_limb_t));
+    mp_limb_t * g1 = malloc(nwg1 * sizeof(mp_limb_t));
+    mp_limb_t * f2 = malloc(nwf2 * sizeof(mp_limb_t));
+    mp_limb_t * g2 = malloc(nwg2 * sizeof(mp_limb_t));
 
     unsigned int seed;
     for(int i = 0 ; i < nrep ; i++) {
@@ -1302,7 +1298,7 @@ int main(int argc, char *argv[])
         printf("\n");
         for (unsigned int i = 0; i < max_nbits_a;) {
             // test some fancy sizes as well.
-            i += 2 * ULONG_BITS / 3 + (random() % 3);
+            i += 2 * GMP_LIMB_BITS / 3 + (random() % 3);
             docheck_mul(i, i * max_nbits_b / max_nbits_a, nrep);
             fputc('.', stderr);
             fflush(stderr);
@@ -1322,7 +1318,7 @@ int main(int argc, char *argv[])
         printf("\n");
         for (unsigned int i = 0; i < max_nbits_a;) {
             // test some fancy sizes as well.
-            i += 2 * ULONG_BITS / 3 + (random() % 3);
+            i += 2 * GMP_LIMB_BITS / 3 + (random() % 3);
             docheck_mp(i, i * max_nbits_b / max_nbits_a, nrep);
             fputc('.', stderr);
             fflush(stderr);

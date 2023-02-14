@@ -154,7 +154,7 @@ static inline void zeropad_transform(
 */
 
 #if GF2X_CANTOR_BASE_FIELD_SIZE == 128
-#if GF2X_WORDSIZE == 32
+#if GMP_LIMB_BITS == 32
 #define BETA(x,y,z,t) { x, y, z, t, }
 #else
 #define BETA(x,y,z,t) { y << 32 | x, t << 32 | z }
@@ -194,7 +194,7 @@ static const Kelt Betai[32] = {
     BETA(2252056148UL, 2850320680UL, 3455532848UL, 234262497UL),
 };
 #elif GF2X_CANTOR_BASE_FIELD_SIZE == 64
-#if GF2X_WORDSIZE == 32
+#if GMP_LIMB_BITS == 32
 #define BETA(x,y) { x, y, }
 #else
 #define BETA(x,y) { y << 32 | x }
@@ -754,7 +754,7 @@ void gm_trick_trunc(unsigned int two_t, Kelt * f, Kelt * buf, size_t j, unsigned
     assert(k <= two_t);
     assert(n > (1UL << t));
     /* beware ; on 32-bit machines, two_t might be equal to 32... */
-    assert(two_t == GF2X_WORDSIZE || n <= (1UL << two_t));
+    assert(two_t == GMP_LIMB_BITS || n <= (1UL << two_t));
 
     size_t tau = 1UL << t;
     // long cn = (n+tau-1)>>t;      // Ceiling(n/tau);
@@ -1132,33 +1132,35 @@ static inline void mulSi(unsigned int k, Kelt * f, size_t L, Kelt beta)
 #endif
 
 #if GF2X_GNUC_VERSION_ATLEAST(3,4,0)
+/* This is one of the places where we really need unsigned long to be the
+ * same as mp_limb_t ...
+ */
 #define gf2x_clzl(x)         __builtin_clzl(x)
 #define gf2x_ctzl(x)         __builtin_ctzl(x)
 #else
 /* provide slow fallbacks */
-static inline int gf2x_clzl(unsigned long x)
+static inline int gf2x_clzl(mp_limb_t x)
 {
         static const int t[4] = { 2, 1, 0, 0 };
         int a = 0;
         int res;
-#if (GF2X_WORDSIZE == 64)
+#if (GMP_LIMB_BITS == 64)
         if (x >> 32) { a += 32; x >>= 32; }
 #endif  
         if (x >> 16) { a += 16; x >>= 16; }
         if (x >>  8) { a +=  8; x >>=  8; }
         if (x >>  4) { a +=  4; x >>=  4; }
         if (x >>  2) { a +=  2; x >>=  2; }
-        res = GF2X_WORDSIZE - 2 - a + t[x];
+        res = GMP_LIMB_BITS - 2 - a + t[x];
         return res;
 }
 
 /* the following code is correct because if x = 0...0abc10...0, then
    -x = ~x + 1, where ~x = 1...1(1-a)(1-b)(1-c)01...1, thus
    -x = 1...1(1-a)(1-b)(1-c)10...0, and x & (-x) = 0...000010...0 */
-static inline int gf2x_ctzl(unsigned long x)
+static inline int gf2x_ctzl(mp_limb_t x)
 {
-  ASSERT(GF2X_WORDSIZE == sizeof(unsigned long) * CHAR_BIT);
-  return (GF2X_WORDSIZE - 1) - gf2x_clzl(x & - x);
+  return (GMP_LIMB_BITS - 1) - gf2x_clzl(x & - x);
 }
 #endif
 
@@ -1244,8 +1246,8 @@ static void interpolateK_trunc(Kelt * f, unsigned int k, size_t length)
 }
 #endif
 
-#if GF2X_CANTOR_BASE_FIELD_SIZE == 2 * GF2X_WORDSIZE/*{{{*/
-static void decomposeK(Kelt * f, const unsigned long * F, size_t Fl, int k)
+#if GF2X_CANTOR_BASE_FIELD_SIZE == 2 * GMP_LIMB_BITS/*{{{*/
+static void decomposeK(Kelt * f, const mp_limb_t * F, size_t Fl, int k)
 {
     assert(Fl <= (1UL << k));
     for (size_t i = 0; i < Fl; ++i) {
@@ -1256,21 +1258,21 @@ static void decomposeK(Kelt * f, const unsigned long * F, size_t Fl, int k)
     memset(f + Fl, 0, ((1UL << k) - Fl) * sizeof(Kelt));
 }
 
-static void recomposeK(unsigned long * F, Kelt * f, size_t Fl, int k GF2X_MAYBE_UNUSED)
+static void recomposeK(mp_limb_t * F, Kelt * f, size_t Fl, int k GF2X_MAYBE_UNUSED)
 {
     assert(Fl <= (1UL << k));
     F[0] = f[0][0];
     for (size_t i = 1; i < Fl ; ++i)
         F[i] = f[i][0] ^ f[i - 1][1];
 }
-static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift, int k GF2X_MAYBE_UNUSED)
+static void recomposeK_bits(mp_limb_t * F, size_t nF, Kelt * f, size_t shift, int k GF2X_MAYBE_UNUSED)
 {
     size_t Fl = W(nF);
     size_t words_full = W(nF + shift);
     /* shift = Q * 64 + cnt */
     size_t Q = I(shift);
     size_t cnt = R(shift);
-    size_t tnc = GF2X_WORDSIZE - cnt;
+    size_t tnc = GMP_LIMB_BITS - cnt;
     assert((Q + Fl) <= ((1UL << k) - (Q + Fl == words_full - 1)));
     F[0] = f[Q][0];  /* wr:0 to 64; rd:Q*64 to Q*64+64 */
     if (Q) F[0] ^= f[Q-1][1]; /* wr:0 to 64; rd:(Q-1)*64+64 to (Q-1)*64+64+64 */
@@ -1281,7 +1283,7 @@ static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift
     }
     Rsh(F, F, Fl, cnt);
     if (Q + Fl == words_full - 1) {
-        unsigned long e = f[Q + Fl][0];
+        mp_limb_t e = f[Q + Fl][0];
         if (Q+Fl)
             e ^= f[Q + Fl - 1][1];
         F[Fl - 1] |= e << tnc;
@@ -1289,8 +1291,8 @@ static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift
     if (R(nF))
         F[I(nF)] &= MASK(R(nF));
 }/*}}}*/
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GF2X_WORDSIZE == 64/*{{{*/
-static void decomposeK(Kelt * f, const unsigned long * F, size_t Fl, int k)
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GMP_LIMB_BITS == 64/*{{{*/
+static void decomposeK(Kelt * f, const mp_limb_t * F, size_t Fl, int k)
 {
     size_t i;
     /* We're computing a DFT of length 2^k, so we can accomodate 2^k*32
@@ -1307,7 +1309,7 @@ static void decomposeK(Kelt * f, const unsigned long * F, size_t Fl, int k)
     memset(f + i, 0, ((1UL << k) - 2*Fl) * sizeof(Kelt));
 }
 
-static void recomposeK(unsigned long * F, Kelt * f, size_t Fl, int k GF2X_MAYBE_UNUSED)
+static void recomposeK(mp_limb_t * F, Kelt * f, size_t Fl, int k GF2X_MAYBE_UNUSED)
 {
     size_t i;
     assert(Fl <= (1UL << (k-1)));
@@ -1317,14 +1319,14 @@ static void recomposeK(unsigned long * F, Kelt * f, size_t Fl, int k GF2X_MAYBE_
         F[i] = f[2*i][0] ^ (f[2*i+1][0] << 32) ^ (f[2*i-1][0] >> 32);
     }
 }
-static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift, int k GF2X_MAYBE_UNUSED)
+static void recomposeK_bits(mp_limb_t * F, size_t nF, Kelt * f, size_t shift, int k GF2X_MAYBE_UNUSED)
 {
     size_t Fl = W(nF);
     size_t words_full = W(nF + shift);
     /* shift = Q * 64 + cnt */
     size_t Q = I(shift);
     size_t cnt = R(shift);
-    size_t tnc = GF2X_WORDSIZE - cnt;
+    size_t tnc = GMP_LIMB_BITS - cnt;
     assert(2 * (Q + Fl) <= (1UL << k));
     F[0] = f[2*Q][0] ^ (f[2*Q+1][0] << 32);
     if (Q) F[0] ^= f[2*Q-1][0] >> 32;
@@ -1332,7 +1334,7 @@ static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift
         F[i] = f[2*(Q + i)][0] ^ (f[2*(Q + i) + 1][0] << 32) ^ (f[2*(Q + i) - 1][0] >> 32);
     Rsh(F, F, Fl, cnt);
     if (Q + Fl == words_full - 1) {
-        unsigned long e = f[2*(Q + Fl)][0] ^ (f[2*(Q+Fl)+1][0] << 32);
+        mp_limb_t e = f[2*(Q + Fl)][0] ^ (f[2*(Q+Fl)+1][0] << 32);
         if (Q+Fl)
             e ^= (f[2*(Q + Fl) - 1][0] >> 32);
         F[Fl - 1] |= e << tnc;
@@ -1340,8 +1342,8 @@ static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift
     if (R(nF))
         F[I(nF)] &= MASK(R(nF));
 }/*}}}*/
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GF2X_WORDSIZE == 32/*{{{*/
-static void decomposeK(Kelt * f, const unsigned long * F, size_t Fl, int k)
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GMP_LIMB_BITS == 32/*{{{*/
+static void decomposeK(Kelt * f, const mp_limb_t * F, size_t Fl, int k)
 {
     size_t i;
     assert(Fl <= (1UL << (k+1)));
@@ -1363,7 +1365,7 @@ static void decomposeK(Kelt * f, const unsigned long * F, size_t Fl, int k)
     memset(f + i, 0, ((1UL << k) - i) * sizeof(Kelt));
 }
 
-static void recomposeK(unsigned long * F, Kelt * f, size_t Fl, unsigned int k GF2X_MAYBE_UNUSED)
+static void recomposeK(mp_limb_t * F, Kelt * f, size_t Fl, unsigned int k GF2X_MAYBE_UNUSED)
 {
     size_t i;
 
@@ -1378,22 +1380,22 @@ static void recomposeK(unsigned long * F, Kelt * f, size_t Fl, unsigned int k GF
             F[i] = f[i/2][0] ^ f[i/2 - 1][2];
     }
 }
-static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift, int k GF2X_MAYBE_UNUSED)
+static void recomposeK_bits(mp_limb_t * F, size_t nF, Kelt * f, size_t shift, int k GF2X_MAYBE_UNUSED)
 {
     size_t Fl = W(nF);
     size_t words_full = W(nF + shift);
     /* shift = Q * 32 + cnt */
     size_t Q = I(shift);
-    size_t cnt = R(shift);
-    size_t tnc = GF2X_WORDSIZE - cnt;
+    int cnt = R(shift);
+    int tnc = GMP_LIMB_BITS - cnt;
     assert((Q + Fl) <= (2UL << k));
     size_t Qq = Q/2;
-    size_t Qr = Q&1;
+    int Qr = Q&1;
     if (Fl) {
         F[0] = f[Qq][Qr];
         if (Qq) F[0] ^= f[Qq-1][2+Qr];
     }
-    size_t i = 1, j;
+    int i = 1, j;
     if (1 < Fl && Qr == 0) {
         F[1] = f[Qq][1];
         if (Qq) F[1] ^= f[Qq-1][3];
@@ -1408,7 +1410,7 @@ static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift
     }
     Rsh(F, F, Fl, cnt);
     if (Q + Fl == words_full - 1) {
-        unsigned long e = f[(Q + Fl)/2][(Q+Fl)&1];
+        mp_limb_t e = f[(Q + Fl)/2][(Q+Fl)&1];
         if ((Q+Fl)/2)
             e ^= f[(Q+Fl)/2-1][2+((Q+Fl)&1)];
         F[Fl - 1] |= e << tnc;
@@ -1418,17 +1420,17 @@ static void recomposeK_bits(unsigned long * F, size_t nF, Kelt * f, size_t shift
 }
 /*}}}*/
 #else
-#error  "Define GF2X_CANTOR_BASE_FIELD_SIZE to 64 or 128 and GF2X_WORDSIZE to 32 or 64"
+#error  "Define GF2X_CANTOR_BASE_FIELD_SIZE to 64 or 128 and GMP_LIMB_BITS to 32 or 64"
 #endif
 
 /* nF is a number of coefficients == number of bits ; a.k.a. degree + 1 */
-int gf2x_cantor_fft_info_init(gf2x_cantor_fft_info_ptr p, size_t nF, size_t nG)
+int gf2x_cantor_fft_info_init(gf2x_cantor_fft_info_ptr p, mp_bitcnt_t nF, mp_bitcnt_t nG)
 {
     unsigned int k;
     size_t Hl;
     size_t n;
 
-    /* Really GF2X_CANTOR_BASE_FIELD_SIZE / 2 here, not GF2X_WORDSIZE ! */
+    /* Really GF2X_CANTOR_BASE_FIELD_SIZE / 2 here, not GMP_LIMB_BITS ! */
     size_t ks = GF2X_CANTOR_BASE_FIELD_SIZE / 2;
     size_t Fl = CEIL(nF, ks);
     size_t Gl = CEIL(nG, ks);
@@ -1445,12 +1447,12 @@ int gf2x_cantor_fft_info_init(gf2x_cantor_fft_info_ptr p, size_t nF, size_t nG)
     return 0;
 }
 
-int gf2x_cantor_fft_info_init_mp(gf2x_cantor_fft_info_ptr p, size_t nF, size_t nG)
+int gf2x_cantor_fft_info_init_mp(gf2x_cantor_fft_info_ptr p, mp_bitcnt_t nF, mp_bitcnt_t nG)
 {
     unsigned int k;
 
-    /* Really GF2X_CANTOR_BASE_FIELD_SIZE / 2 here, not GF2X_WORDSIZE ! */
-    size_t ks = GF2X_CANTOR_BASE_FIELD_SIZE / 2;
+    /* Really GF2X_CANTOR_BASE_FIELD_SIZE / 2 here, not GMP_LIMB_BITS ! */
+    int ks = GF2X_CANTOR_BASE_FIELD_SIZE / 2;
     size_t Fl = CEIL(nF, ks);
     size_t Gl = CEIL(nG, ks);
 
@@ -1486,7 +1488,7 @@ int gf2x_cantor_fft_info_init_mp(gf2x_cantor_fft_info_ptr p, size_t nF, size_t n
 
     size_t bound0a = Fl+Gl-1;
     size_t bound1 = MAX(nF, nG);
-    size_t bound0b = (Fl + Gl) * ks - MIN(nF, nG);
+    mp_bitcnt_t bound0b = (Fl + Gl) * ks - MIN(nF, nG);
 
     for(k = 1; !((
                     (1UL << k) >= bound0a &&  /* no wraparound */
@@ -1549,8 +1551,8 @@ char * gf2x_cantor_fft_info_explain(gf2x_cantor_fft_info_srcptr p)
     return rc >= 0 ? line : NULL;
 }
 
-/* nF is a number of coefficients */
-int gf2x_cantor_fft_dft(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_ptr x, const unsigned long * F, size_t nF, gf2x_cantor_fft_ptr temp1 GF2X_MAYBE_UNUSED)
+/* nF is a number of coefficients = number of bits = degree + 1 */
+int gf2x_cantor_fft_dft(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_ptr x, const mp_limb_t * F, mp_bitcnt_t nF, gf2x_cantor_fft_ptr temp1 GF2X_MAYBE_UNUSED)
 {
     size_t Fl = W(nF);
     if (R(nF)) {
@@ -1631,7 +1633,7 @@ int gf2x_cantor_fft_addcompose_n(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_
         for(size_t j = 0 ; j < significant_transform_size(p) ; j++) {
             Kelt_ur s;
             Kelt_ur_set_zero(s);
-            for(size_t r = 0 ; r < SIMULTANEOUS ; r++) {
+            for(int r = 0 ; r < SIMULTANEOUS ; r++) {
                 Kelt_ur e;
                 // coverity[index_bounded_by_const]
                 Kmul_ur(e, x1[r][j], x2[r][j]);
@@ -1648,7 +1650,7 @@ int gf2x_cantor_fft_addcompose_n(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_
             Kelt_ur s;
             Kelt_ur_set_zero(s);
             {
-                size_t r = 0;
+                int r = 0;
                 Kelt_ur e;
                 Kmul_ur(e, x1[r][j], x2[r][j]);
                 Kelt_ur_add(s, s, e);
@@ -1685,8 +1687,8 @@ void gf2x_cantor_fft_cpy(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_ptr y, g
 /* this destroys the input */
 int gf2x_cantor_fft_ift(
         gf2x_cantor_fft_info_srcptr p,
-        unsigned long * H,
-        size_t nH,
+        mp_limb_t * H,
+        mp_bitcnt_t nH,
         gf2x_cantor_fft_ptr h, gf2x_cantor_fft_ptr temp1 GF2X_MAYBE_UNUSED)
 {
     size_t Hl = W(nH);
@@ -1725,11 +1727,11 @@ void gf2x_cantor_fft_free(
 {
     free(x);
 }
-gf2x_cantor_fft_srcptr gf2x_cantor_fft_get_const(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_srcptr x, size_t k)
+gf2x_cantor_fft_srcptr gf2x_cantor_fft_get_const(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_srcptr x, mp_size_t k)
 {
     return x + k * gf2x_cantor_fft_transform_size(p);
 }
-gf2x_cantor_fft_ptr gf2x_cantor_fft_get(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_ptr x, size_t k)
+gf2x_cantor_fft_ptr gf2x_cantor_fft_get(gf2x_cantor_fft_info_srcptr p, gf2x_cantor_fft_ptr x, mp_size_t k)
 {
     return x + k * gf2x_cantor_fft_transform_size(p);
 }

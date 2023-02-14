@@ -35,24 +35,24 @@
 #include "gf2x-fft-impl-utils.h"
 
 /* nF, nG : number of coefficients */
-int gf2x_fake_fft_info_init(gf2x_fake_fft_info_ptr p, size_t nF, size_t nG)
+int gf2x_fake_fft_info_init(gf2x_fake_fft_info_ptr p, mp_bitcnt_t nF, mp_bitcnt_t nG)
 {
     p->n1 = nF;
     p->n2 = nG;
     p->mp_shift = 0;
-    size_t nc = 0;
+    mp_bitcnt_t nc = 0;
     if (p->n1 > nc) nc = p->n1;
     if (p->n2 > nc) nc = p->n2;
     p->size = 2 * W(nc);
     return 0;
 }
 
-int gf2x_fake_fft_info_init_mp(gf2x_fake_fft_info_ptr p, size_t nF, size_t nG)
+int gf2x_fake_fft_info_init_mp(gf2x_fake_fft_info_ptr p, mp_bitcnt_t nF, mp_bitcnt_t nG)
 {
     p->n1 = nF;
     p->n2 = nG;
     p->mp_shift = MIN(nF, nG) - 1;
-    size_t nc = 0;
+    mp_bitcnt_t nc = 0;
     if (p->n1 > nc) nc = p->n1;
     if (p->n2 > nc) nc = p->n2;
     p->size = 2 * W(nc);
@@ -77,11 +77,11 @@ char * gf2x_fake_fft_info_explain(gf2x_fake_fft_info_srcptr p)
 }
 
 
-/* n is a number of coefficients ! */
-int gf2x_fake_fft_dft(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, gf2x_fake_fft_ptr dst, const unsigned long * src, size_t n, gf2x_fake_fft_ptr temp1 GF2X_MAYBE_UNUSED) {
+/* n is a number of coefficients == of bits ! */
+int gf2x_fake_fft_dft(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, gf2x_fake_fft_ptr dst, const mp_limb_t * src, mp_bitcnt_t n, gf2x_fake_fft_ptr temp1 GF2X_MAYBE_UNUSED) {
     ASSERT(n <= p->n1 || n <= p->n2);
     size_t s = W(n);
-    memcpy(dst, src, s * sizeof(unsigned long));
+    memcpy(dst, src, s * sizeof(mp_limb_t));
     if (R(n)) {
         /* Just as we are computing this assertion, we could easily mask out
          * the bits ourselves. However, our interface mandates that the high
@@ -90,7 +90,7 @@ int gf2x_fake_fft_dft(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, gf2x_fake_f
          */
         ASSERT((src[s-1] & ~MASK(R(n))) == 0);
     }
-    memset(dst + s, 0, (p->size - s) * sizeof(unsigned long));
+    memset(dst + s, 0, (p->size - s) * sizeof(mp_limb_t));
     return 0;
 }
 
@@ -98,7 +98,7 @@ int gf2x_fake_fft_dft(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, gf2x_fake_f
  * okay, as long as it's understood as a means for truncating the data. So we
  * don't do checking for zero high bits.
  */
-int gf2x_fake_fft_ift(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, unsigned long * dst, size_t n, gf2x_fake_fft_ptr src, gf2x_fake_fft_ptr temp1 GF2X_MAYBE_UNUSED) {
+int gf2x_fake_fft_ift(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, mp_limb_t * dst, mp_bitcnt_t n, gf2x_fake_fft_ptr src, gf2x_fake_fft_ptr temp1 GF2X_MAYBE_UNUSED) {
     ASSERT(n + p->mp_shift <= p->n1 + p->n2 - 1);
     CopyBitsRsh(dst, src, n, p->mp_shift);
     return 0;
@@ -112,16 +112,16 @@ int gf2x_fake_fft_compose(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, gf2x_fa
 int gf2x_fake_fft_addcompose_n(gf2x_fake_fft_info_srcptr p GF2X_MAYBE_UNUSED, gf2x_fake_fft_ptr dst, gf2x_fake_fft_srcptr * s1, gf2x_fake_fft_srcptr * s2, size_t n, gf2x_fake_fft_ptr temp2 GF2X_MAYBE_UNUSED, gf2x_fake_fft_ptr temp1 GF2X_MAYBE_UNUSED) {
     size_t n1 = W(p->n1);
     size_t n2 = W(p->n2);
-    unsigned long * h = malloc(p->size * sizeof(unsigned long));
+    mp_limb_t * h = malloc(p->size * sizeof(mp_limb_t));
     if (h == NULL)
         return GF2X_ERROR_OUT_OF_MEMORY;
     /* lacking addmul in gf2x, we do some extra allocation */
-    memset(h, 0, p->size * sizeof(unsigned long));
+    memset(h, 0, p->size * sizeof(mp_limb_t));
     int rc = 0;
     for(size_t k = 0 ; k < n ; k++) {
         rc = gf2x_mul(h, s1[k], n1, s2[k], n2);
         if (rc < 0) break;
-        for(unsigned int i = 0 ; i < p->size ; i++) {
+        for(size_t i = 0 ; i < p->size ; i++) {
             dst[i] ^= h[i];
         }
     }
