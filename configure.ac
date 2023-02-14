@@ -109,6 +109,7 @@ GF2X_GET_GMP_LIMB_BITS
 AC_CHECK_SIZEOF([unsigned long])
 gf2x_wordsize=$gf2x_cv_gmp_limb_bits
 AC_SUBST([GF2X_WORDSIZE], [$gf2x_wordsize])
+AC_SUBST([CROSS_COMPILING], [$cross_compiling])
 
 AM_CONDITIONAL([WORDSIZE_IS_64],[test "x$gf2x_wordsize" = x64])
 

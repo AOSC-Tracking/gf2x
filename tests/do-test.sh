@@ -27,13 +27,6 @@
 
 echo "## $0 $@"
 
-# $builddir can be overridden with -b
-# defaulting to the location of $0 would be wrong in the out-of-source
-# case, so we always use -b in Makefile.am. However, for quick testing, a
-# priori in source, we're fine with a mere -m with this default (and
-# having -b in this case too cannot hurt)
-builddir="`dirname $0`"
-
 while [ $# -gt 0 ] ; do
     arg="$1"
     shift
@@ -44,27 +37,67 @@ while [ $# -gt 0 ] ; do
     esac
 done
 
-if [ "$magic" ] ; then
-    magic_tr=`basename $magic | tr '_.' '  '`
-    read check n1 n2 k v mul <<EOF
+if ! [ "$builddir" ] ; then
+    # $builddir can be overridden with -b
+    # defaulting to the location of $0 would be wrong in the out-of-source
+    # case, so we always use -b in Makefile.am. However, for quick testing, a
+    # priori in source, we're fine with a mere -m with this default (and
+    # having -b in this case too cannot hurt)
+    builddir="`dirname $0`"
+fi
+
+if ! [ "$magic" ] ; then
+    echo "No test to run ??" >&2
+    exit 1
+fi
+
+case "$magic" in
+    *.mul)
+        magic_tr=`basename $magic | tr '_.' '  '`
+        read check n1 n2 k v mul <<EOF
 $magic_tr
 EOF
-    if [ $k != 1 ] ; then
-        echo "check-mul does not support -k" >&2
-        exit 1
-    fi
-    echo "n1 = $n1 ; n2=$n2 ; v=$v"
-    expected="$n1 $n2 $v"
-    cmdline="$builddir/check-mul $n1 $n2"
-    echo "## $cmdline"
+        if [ $k != 1 ] ; then
+            echo "check-mul does not support -k" >&2
+            exit 1
+        fi
+        echo "n1 = $n1 ; n2=$n2 ; v=$v"
+        expected="$n1 $n2 $v"
+        cmdline="$builddir/check-mul $n1 $n2"
+        description="${n1}x${n2}"
+    ;;
+    *.fft)
+        magic_tr=`basename $magic | tr '_.' '  '`
+        read check binary n k v fft <<EOF
+$magic_tr
+EOF
+        expected="$n $k $v"
+        cmdline="$builddir/check_$binary --n $n --k $k --crc"
+        description="${n}x${n}, matrix size $k"
+    ;;
+    *)
+        # then it's a simple binary!
+        cmdline="$magic"
+        description="$magic"
+        unset expected
+esac
+echo "## $cmdline"
+if [ "$cross_compiling" = yes ] ; then
+    echo "cross-compiling, test skipped"
+    echo "    : ${magic#$builddir/} => cross-compiling, test skipped" >&9
+    exit 77
+fi
+if [ "$expected" ] ; then
     echo "## expected output: $expected"
     got="`$cmdline`"
     if [ "$got" != "$expected" ] ; then
-        echo "failed check for ${n1}x${n2} : '$got' != '$expected'" >&2
+        echo "failed check for description: '$got' != '$expected'" >&2
         echo "failed : '$got' != '$expected'"
         exit 1
     fi
 else
-    echo "No test to run ??" >&2
-    exit 1
+    if ! $cmdline ; then
+        echo "failed check returned non-zero exit code: $?" >&2
+        exit 1
+    fi
 fi
