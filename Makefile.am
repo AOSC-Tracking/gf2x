@@ -44,10 +44,17 @@ endif
 # default value (which we intend to use, because this is the one that
 # gets shipped in the library) is available in gf2x-fft.h
 #
-libgf2x_la_SOURCES=gf2x.c toom.c toom128.c toom-gpl.c \
+libgf2x_la_SOURCES=gf2x.c toom.c toom-gpl.c \
 	fft/gf2x-fake-fft.c	\
 	fft/gf2x-ternary-fft.c	\
 	fft/gf2x-cantor-fft.c
+
+if WORDSIZE_IS_64
+if GF2X_SSE2_AVAILABLE
+libgf2x_la_SOURCES+=toom128.c
+endif
+endif
+
 libgf2x_la_CFLAGS=$(AM_CFLAGS) $(VH_FLAG)
 
 gf2x_includedir=$(includedir)/gf2x

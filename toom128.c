@@ -34,11 +34,12 @@
 #include "gf2x.h"
 #include "gf2x/gf2x-impl.h"
 
+#ifdef HAVE_KARAX
+
 #if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
-#ifdef HAVE_KARAX
 #include <emmintrin.h>
 
 /* Let spx(n) be the space requirement (in number of 128-bit words) for stk
