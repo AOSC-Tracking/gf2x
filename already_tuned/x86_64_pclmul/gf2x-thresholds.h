@@ -33,8 +33,6 @@
 #define GF2X_TOOM_TUNING_INFO		"lt-tunetoom -s 1.05 10000 10000 run on andouille on Fri Mar  9 11:46:24 2012"
 #define GF2X_FFT_TUNING_INFO		"lt-tunefft -s 1.01 10000000 run on andouille on Fri Mar  9 11:56:12 2012 ; based on lt-tunetoom -s 1.05 10000 10000 run on andouille on Fri Mar  9 11:46:24 2012"
 
-#define GF2X_WORDSIZE   64
-
 /* Notes on merguez.loria.fr:
  *
  * Intel(R) Xeon(R) CPU           L5640  @ 2.27GHz

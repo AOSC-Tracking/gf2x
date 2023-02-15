@@ -31,11 +31,12 @@
 #define GF2X_MUL2_H_
 
 #include "gf2x.h"
+
 /* All gf2x source files for lowlevel functions must include gf2x-small.h
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -63,8 +64,8 @@
  * It says: ``Document Number: 312482-003US''
  */
 GF2X_STORAGE_CLASS_mul2
-void gf2x_mul2(unsigned long * t, unsigned long const * s1,
-        unsigned long const * s2)
+void gf2x_mul2(mp_limb_t * t, mp_limb_t const * s1,
+        mp_limb_t const * s2)
 {
 #define SHL(x, r) _mm_slli_epi64((x), (r))
 #define SHR(x, r) _mm_srli_epi64((x), (r))
@@ -77,6 +78,7 @@ void gf2x_mul2(unsigned long * t, unsigned long const * s1,
 #define PSUB(x, y)      _mm_sub_epi64((x), (y))
 #define PNEG(x)      PSUB(PZERO, (x))
 
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     __m128i u;
     __m128i t0;
     __m128i t1;

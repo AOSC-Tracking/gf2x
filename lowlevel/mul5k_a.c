@@ -34,10 +34,10 @@
 #include "gf2x/gf2x-small.h"
 
 GF2X_STORAGE_CLASS_mul5
-void gf2x_mul5 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul5 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
     /* adapted from gf2x_mul6, with a[5]=b[5]=c[10]=c[11]=0 */
-    unsigned long d01[4], d1[4], d12[4], aa[2], bb[2];
+    mp_limb_t d01[4], d1[4], d12[4], aa[2], bb[2];
     gf2x_mul2 (c,         a,     b); /* D0 */
     gf2x_mul2 (d1,    a + 2, b + 2); /* D1 */
     gf2x_mul1 (c + 8, a[4], b[4]);   /* D2 has only two words */

@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -63,9 +63,9 @@
    Five, Six, and Seven-Term {K}aratsuba-Like Formulae,
    IEEE Transactions on Computers, volume 54, number 3, pages 362-369, 2005 */
 GF2X_STORAGE_CLASS_mul3 void
-gf2x_mul3 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+gf2x_mul3 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long d[2], aa[2], bb[2], p[4];
+  mp_limb_t d[2], aa[2], bb[2], p[4];
 
   /* let A0 = {a, 2}, A1 = {a+2, 1}, B0 = {b, 2}, B1 = {b+2, 1} */
 

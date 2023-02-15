@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -45,8 +45,9 @@
  * as to remove the false dependency on pclmul, that would be nice.
  */
 static inline __m128i
-GF2X_FUNC(mul9clk2_mul1) (unsigned long a, unsigned long b)
+GF2X_FUNC(mul9clk2_mul1) (mp_limb_t a, mp_limb_t b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     __m128i aa = _gf2x_mm_setr_epi64(a, 0);
     __m128i bb = _gf2x_mm_setr_epi64(b, 0);
     return _mm_clmulepi64_si128(aa, bb, 0);
@@ -61,9 +62,9 @@ GF2X_FUNC(mul9clk2_mul1) (unsigned long a, unsigned long b)
 #define PZERO    _mm_setzero_si128()
 
 /* uses the variant of Karatsuba with 6 multiplications */
-static void GF2X_FUNC(mul9clk2_mul3) (__m128i *ce, __m128i *co, const unsigned long *a, const unsigned long *b)
+static void GF2X_FUNC(mul9clk2_mul3) (__m128i *ce, __m128i *co, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[3], bb[3];
+  mp_limb_t aa[3], bb[3];
   __m128i p0, p1, p2;
   __m128i pp0, pp1, pp2;
   aa[0] = a[1]^a[2];
@@ -90,9 +91,9 @@ static void GF2X_FUNC(mul9clk2_mul3) (__m128i *ce, __m128i *co, const unsigned l
 /* recursive application of the Karatsuba-3 algorithm with 6 multiplies,
    i.e., with a total of 6*6=36 multiplies */
 GF2X_STORAGE_CLASS_mul9
-void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul9 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[9], bb[9];
+  mp_limb_t aa[9], bb[9];
 
   /*
    * a = al(t) + t^3 * am(t) + t^6 * ah(t)

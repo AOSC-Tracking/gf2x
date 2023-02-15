@@ -33,6 +33,7 @@
 #include <string.h>
 #include <errno.h>
 #include <time.h>
+#include <gmp.h>
 #include "tuning-common.h"
 
 double mulstep = 1.0;
@@ -60,20 +61,20 @@ set_clock_resolution ()
           MINTIME, resolution / (double) iter);
 }
 
-void random_wordstring(unsigned long *a, long n)
+void random_wordstring(mp_limb_t *a, mp_size_t n)
 {
-    long i;
+    mp_size_t i;
     for (i = 0; i < n; i++)
       {
         /* random () returns a value between 0 and RAND_MAX = 2^31-1 */
 	a[i] = random () | (random () << 31);
-        if (sizeof (long) > sizeof (int))
+        if (sizeof (mp_size_t) > sizeof (int))
           a[i] = (a[1] << 31) | random ();
       }
 }
 
-void dump(const unsigned long *a, long m, const unsigned long *b, long n,
-	  const unsigned long *c, const unsigned long *d)
+void dump(const mp_limb_t *a, mp_size_t m, const mp_limb_t *b, mp_size_t n,
+	  const mp_limb_t *c, const mp_limb_t *d)
 {
     printf("failed:=[");
     printf("[");
@@ -108,12 +109,12 @@ void dump(const unsigned long *a, long m, const unsigned long *b, long n,
     printf("];\n");
 }
 
-void check(const unsigned long *a, long m,
-	   const unsigned long *b, long n,
-	   const char * cname, const unsigned long *c,
-           const char * dname, const unsigned long *d)
+void check(const mp_limb_t *a, mp_size_t m,
+	   const mp_limb_t *b, mp_size_t n,
+	   const char * cname, const mp_limb_t *c,
+           const char * dname, const mp_limb_t *d)
 {
-    long i = 0;
+    mp_size_t i = 0;
     int error = 0;
     for(i = 0 ; i < m + n ; i++) {
         if (c[i] != d[i]) {

@@ -36,8 +36,6 @@
 #define GF2X_TOOM_TUNING_INFO          "lt-tunetoom -s 1.05 2048 2048 run on cassoulet on Fri Nov 15 14:37:02 2013"
 #define GF2X_FFT_TUNING_INFO		"lt-tunefft -s 1.02 8000000 run on cassoulet on Fri Nov 15 15:13:05 2013 ; based on lt-tunetoom -s 1.05 2048 2048 run on cassoulet on Fri Nov 15 14:37:02 2013"
 
-#define GF2X_WORDSIZE           64
-
 #define GF2X_STORAGE_CLASS_mul1        static
 #define GF2X_STORAGE_CLASS_mul_1_n     static
 #define GF2X_STORAGE_CLASS_addmul_1_n  static

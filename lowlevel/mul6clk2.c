@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -66,8 +66,9 @@ GF2X_FUNC(mul6clk2_mul2)(__m128i * t, __m128i ss1, __m128i ss2)
 
 /* variant with 6 calls to mul2, i.e., 18 multiplications */
 GF2X_STORAGE_CLASS_mul6
-void gf2x_mul6 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul6 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     __m128i aa[3], bb[3];
     __m128i p0[2], p1[2], p2[2];
     __m128i pp0[2], pp1[2], pp2[2];

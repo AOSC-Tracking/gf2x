@@ -57,20 +57,6 @@
 /* https://gcc.gnu.org/onlinedocs/gcc-3.3.6/gcc/Function-Attributes.html#Function-Attributes
  * https://gcc.gnu.org/onlinedocs/gcc-3.4.6/gcc/Function-Attributes.html#Function-Attributes
  */
-#define GF2X_LEXGE2(X,Y,A,B) (X>A || (X == A && Y >= B))
-#define GF2X_LEXGE3(X,Y,Z,A,B,C) (X>A || (X == A && GF2X_LEXGE2(Y,Z,B,C)))
-#define GF2X_LEXLE2(X,Y,A,B) GF2X_LEXGE2(A,B,X,Y)
-#define GF2X_LEXLE3(X,Y,Z,A,B,C) GF2X_LEXGE3(A,B,C,X,Y,Z)
-
-#ifndef __GNUC__
-#define GF2X_GNUC_VERSION_ATLEAST(X,Y,Z) 0
-#else
-#define GF2X_GNUC_VERSION_ATLEAST(X,Y,Z)     \
-    GF2X_LEXGE3(__GNUC__,__GNUC_MINOR__,__GNUC_PATCHLEVEL__,X,Y,Z)
-#endif
-
-#define GF2X_GMP_VERSION_ATLEAST(X,Y,Z)     \
-    GF2X_LEXGE3(__GNU_MP_VERSION,__GNU_MP_VERSION_MINOR,__GNU_MP_VERSION_PATCHLEVEL,X,Y,Z)
 
 
 #if GF2X_GNUC_VERSION_ATLEAST(3,4,0)
@@ -88,17 +74,11 @@
 extern "C" {
 #endif
 
-extern mp_size_t gf2x_toomspace(long n);
-extern mp_size_t gf2x_toomuspace(long n);
+extern mp_size_t gf2x_toomspace(mp_size_t n);
+extern mp_size_t gf2x_toomuspace(mp_size_t n);
 
 extern void gf2x_mul_basecase_inner(mp_limb_t * c, const mp_limb_t * a,
 			 mp_size_t na, const mp_limb_t * b, mp_size_t nb);
-#if GF2X_GNUC_VERSION_ATLEAST(3, 4, 0)
-#define gf2x_is_static_true(x) (__builtin_constant_p((x)) && (x))
-#define gf2x_static_assert(name, x) char name[gf2x_is_static_true(x)] GF2X_MAYBE_UNUSED
-#else
-#define gf2x_static_assert(name, x) /**/
-#endif
 #define gf2x_mul_basecase(c,a,na,b,nb) do {			        \
     gf2x_static_assert(dummy, MAX(na, nb) < GF2X_MUL_KARA_THRESHOLD);   \
     gf2x_mul_basecase_inner(c, a, na, b, nb);				\
@@ -107,27 +87,27 @@ extern void gf2x_mul_basecase_inner(mp_limb_t * c, const mp_limb_t * a,
 extern void gf2x_mul_toom(mp_limb_t *c, const mp_limb_t *a,
 			const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
 extern void gf2x_mul_kara(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
-			long n, mp_limb_t *stk);
+			mp_size_t n, mp_limb_t *stk);
 
-#if GF2X_HAVE_SSE2_SUPPORT && GF2X_WORDSIZE == 64
+#if GF2X_HAVE_SSE2_SUPPORT && GMP_LIMB_BITS == 64
 
 #define HAVE_KARAX
-extern void gf2x_mul_karax(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, long n, mp_limb_t *stk);
-extern void gf2x_mul_tc3x(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, long n, mp_limb_t *stk);
+extern void gf2x_mul_karax(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc3x(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
 #endif
 
 #if GPL_CODE_PRESENT
-extern void gf2x_mul_tc3(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, long n, mp_limb_t *stk);
-extern void gf2x_mul_tc3w(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, long n, mp_limb_t *stk);
-extern void gf2x_mul_tc4(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, long n, mp_limb_t *stk);
-extern void gf2x_mul_tc3u(mp_limb_t * c, const mp_limb_t * a, long sa, const mp_limb_t * b, mp_limb_t * stk);
+extern void gf2x_mul_tc3(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc3w(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc4(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc3u(mp_limb_t * c, const mp_limb_t * a, mp_size_t sa, const mp_limb_t * b, mp_limb_t * stk);
 #endif /* GPL_CODE_PRESENT */
 
 extern short gf2x_best_toom(mp_size_t);
-extern mp_size_t gf2x_toomspace(long);
+extern mp_size_t gf2x_toomspace(mp_size_t);
 
 extern short gf2x_best_utoom(mp_size_t);
-extern mp_size_t gf2x_toomuspace(long);
+extern mp_size_t gf2x_toomuspace(mp_size_t);
 
 
 /* gf2x_mul_fft returns 0 on success, and a negative error
@@ -139,7 +119,7 @@ extern mp_size_t gf2x_toomuspace(long);
 #define GF2X_MUL_FFT_MINIMUM_SIZE GF2X_TERNARY_FFT_MINIMUM_SIZE
 
 extern int gf2x_mul_fft(mp_limb_t *c, const mp_limb_t *a, mp_size_t an,
-		            const mp_limb_t *b, mp_size_t bn, long K)
+		            const mp_limb_t *b, mp_size_t bn, mp_size_t K)
                         GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
 
 

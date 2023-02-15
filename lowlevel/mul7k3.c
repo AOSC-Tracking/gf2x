@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -60,7 +60,7 @@ static inline void GF2X_FUNC(mul7k3_mul2)(__m128i *t, __m128i ss1,
     t[1] = PXOR(t11, _mm_unpackhi_epi64(tk, PZERO));
 }
 static inline void
-GF2X_FUNC(mul7k3_mul2b)(__m128i *t, __m128i ss1, __m128i ss2, const unsigned long * sc)
+GF2X_FUNC(mul7k3_mul2b)(__m128i *t, __m128i ss1, __m128i ss2, const mp_limb_t * sc)
 {
     __m128i t00 = _mm_clmulepi64_si128(ss1, ss2, 0);
     ss1 = PXOR(ss1, _mm_shuffle_epi32(ss1, _MM_SHUFFLE(1, 0, 3, 2)));
@@ -71,7 +71,7 @@ GF2X_FUNC(mul7k3_mul2b)(__m128i *t, __m128i ss1, __m128i ss2, const unsigned lon
     t[1] = PXOR(c, _mm_unpackhi_epi64(tk, PZERO));
 }
 static inline void
-GF2X_FUNC(mul7k3_mul2c)(__m128i *t, __m128i ss1, __m128i ss2, unsigned long *sc)
+GF2X_FUNC(mul7k3_mul2c)(__m128i *t, __m128i ss1, __m128i ss2, mp_limb_t *sc)
 {
     __m128i t00 = _mm_clmulepi64_si128(ss1, ss2, 0);
     __m128i t11 = _mm_clmulepi64_si128(ss1, ss2, 0x11);
@@ -86,8 +86,9 @@ GF2X_FUNC(mul7k3_mul2c)(__m128i *t, __m128i ss1, __m128i ss2, unsigned long *sc)
 /* specialized Karatsuba with 3 calls to mul2, i.e., 9 multiplications
    {d,2} <- {a+3,1} * {b+3,1} */
 GF2X_STORAGE_CLASS_mul4
-void GF2X_FUNC(mul7k3_mul4c) (unsigned long *c, const unsigned long *a, const unsigned long *b, unsigned long *d)
+void GF2X_FUNC(mul7k3_mul4c) (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_limb_t *d)
 {
+  gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
   __m128i ab[2];
   __m128i lo[2], hi[2];
   __m128i a0 = _mm_loadu_si128((__m128i*)a);
@@ -107,8 +108,9 @@ void GF2X_FUNC(mul7k3_mul4c) (unsigned long *c, const unsigned long *a, const un
 /* specialized Karatsuba with 3 calls to mul2, i.e., 9 multiplications,
    assume {d,2} = {a+3,1} * {b+3,1} */
 GF2X_STORAGE_CLASS_mul4
-void GF2X_FUNC(mul7k3_mul4b) (unsigned long *c, const unsigned long *a, const unsigned long *b, unsigned long *d)
+void GF2X_FUNC(mul7k3_mul4b) (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_limb_t *d)
 {
+  gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
   __m128i ab[2];
   __m128i lo[2], hi[2];
   __m128i a0 = _mm_loadu_si128((__m128i*)a);
@@ -131,9 +133,9 @@ void GF2X_FUNC(mul7k3_mul4b) (unsigned long *c, const unsigned long *a, const un
 
 /* based on mul7k.c, version with M(3)+2M(4)-1=23 multiplications */
 GF2X_STORAGE_CLASS_mul7
-void gf2x_mul7 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul7 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-    unsigned long aa[4], bb[4], ab[8], ab4, ab5, ab6, ab7, d[2];
+    mp_limb_t aa[4], bb[4], ab[8], ab4, ab5, ab6, ab7, d[2];
 
     gf2x_mul3 (c+8, a+4, b+4);
     GF2X_FUNC(mul7k3_mul4c) (c, a, b, d);

@@ -25,26 +25,27 @@
    02110-1301, USA.
 */
 
+#include <gmp.h>
 #include "gf2x/gf2x-config.h"
 #include "gf2x/gf2x-thresholds.h"
 
 #include "test-tools.h"
 
-/* Fill the ulong* array a by n1 32-bit values in geometric progression.
+/* Fill the mp_limb_t * array a by n1 32-bit values in geometric progression.
  * Returns a value which is appropriate for chaining.
  */
-uint32_t fill(unsigned long * a, int n1, uint32_t startvalue, uint32_t ratio)
+uint32_t fill(mp_limb_t * a, mp_size_t n1, uint32_t startvalue, uint32_t ratio)
 {
     int i;
     uint32_t v = startvalue;
-#if GF2X_WORDSIZE == 32
+#if GMP_LIMB_BITS == 32
     for(i = 0 ; i < n1 ; i++) { a[i] = v; v *= ratio; }
-#elif GF2X_WORDSIZE == 64
+#elif GMP_LIMB_BITS == 64
     int N1 = n1 / 2 + (n1 & 1);
-    unsigned long w = 1;
+    mp_limb_t w = 1;
     for(i = 0 ; i < N1 ; i++) {
-        w = (unsigned long) v * (unsigned long) ratio;
-        a[i] = w << 32 | (unsigned long) v;
+        w = (mp_limb_t) v * (mp_limb_t) ratio;
+        a[i] = w << 32 | (mp_limb_t) v;
         v = w * ratio;
     }
     if (n1 & 1) { v = w; a[N1-1] &= (1UL << 32) - 1; }
@@ -63,10 +64,10 @@ uint32_t fill(unsigned long * a, int n1, uint32_t startvalue, uint32_t ratio)
         h = 0;								\
 } while (0)
 
-uint32_t crc32(unsigned long * c, int n3, uint32_t v)
+uint32_t crc32(mp_limb_t * c, mp_size_t n3, uint32_t v)
 {
     int i;
-#if GF2X_WORDSIZE == 32
+#if GMP_LIMB_BITS == 32
     for(i = 0 ; i < n3 ; i++) {
         uint32_t l,h;
         l = c[n3-1-i];
@@ -74,12 +75,12 @@ uint32_t crc32(unsigned long * c, int n3, uint32_t v)
         RED(l,h);
         v = l;
     }
-#elif GF2X_WORDSIZE == 64
+#elif GMP_LIMB_BITS == 64
     int N3 = n3 / 2 + (n3 & 1);
     i = 0;
     for(int j = 0 ; j < N3 ; j++) {
         uint32_t l, h;
-        unsigned long cj = c[N3-1-j];
+        mp_limb_t cj = c[N3-1-j];
 
         if (2*(N3-1-j) + 1 < n3) {
             h = v;

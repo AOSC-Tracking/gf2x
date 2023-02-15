@@ -46,21 +46,21 @@ int print_crc = 0;
 int test(int n32bitwords, int d)
 {
     int nwords = n32bitwords;
-#if GF2X_WORDSIZE == 64
+#if GMP_LIMB_BITS == 64
     nwords = nwords / 2 + (nwords & 1);
 #endif
 
-    /* now nwords is a number of unsigned longs */
+    /* now nwords is a number of mp_limb_ts */
 
-    unsigned long ** f = (unsigned long**) malloc(d*d*sizeof(unsigned long*));
-    unsigned long ** g = (unsigned long**) malloc(d*d*sizeof(unsigned long*));
-    unsigned long ** h = (unsigned long**) malloc(d*d*sizeof(unsigned long*));
+    mp_limb_t ** f = (mp_limb_t**) malloc(d*d*sizeof(mp_limb_t*));
+    mp_limb_t ** g = (mp_limb_t**) malloc(d*d*sizeof(mp_limb_t*));
+    mp_limb_t ** h = (mp_limb_t**) malloc(d*d*sizeof(mp_limb_t*));
 
     for(int i = 0 ; i < d ; i++)
         for(int j = 0 ; j < d ; j++) {
-            f[i*d+j] = (unsigned long *) malloc(nwords * sizeof(unsigned long));
-            g[i*d+j] = (unsigned long *) malloc(nwords * sizeof(unsigned long));
-            h[i*d+j] = (unsigned long *) malloc(2 * nwords * sizeof(unsigned long));
+            f[i*d+j] = (mp_limb_t *) malloc(nwords * sizeof(mp_limb_t));
+            g[i*d+j] = (mp_limb_t *) malloc(nwords * sizeof(mp_limb_t));
+            h[i*d+j] = (mp_limb_t *) malloc(2 * nwords * sizeof(mp_limb_t));
         }
 
     uint32_t start=0x32104567UL;
@@ -77,7 +77,7 @@ int test(int n32bitwords, int d)
         }
 
     if (!print_crc) {
-        printf("w := %u;\n", GF2X_WORDSIZE);
+        printf("w := %u;\n", GMP_LIMB_BITS);
 #ifdef  ENGINE_CANTOR
         printf("b := %u;\n", GF2X_CANTOR_BASE_FIELD_SIZE);
 #endif

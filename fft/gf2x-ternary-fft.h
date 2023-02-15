@@ -160,7 +160,7 @@ extern char * gf2x_ternary_fft_info_explain(
 
 /* End of automatically generated section */
 
-typedef unsigned long gf2x_ternary_fft_elt;
+typedef mp_limb_t gf2x_ternary_fft_elt;
 /* The section below is automatically generated */
 /* inline: export import prepare check */
 
@@ -267,11 +267,11 @@ extern void gf2x_ternary_fft_add(
 extern int gf2x_ternary_fft_dft(
         gf2x_ternary_fft_info_srcptr o,
         gf2x_ternary_fft_ptr tr,
-        const unsigned long * a,
+        const mp_limb_t * a,
         mp_bitcnt_t bits_a,
         gf2x_ternary_fft_ptr temp1) GF2X_EXPORTED;
 /* Compute the dft of the polynomial pointed to by a. Attention: the size
- * is given in number of *bits*, not in number of unsigned longs.  temp1
+ * is given in number of *bits*, not in number of mp_limb_t.  temp1
  * must point to storage of size sizes[1], with sizes[] filled as in the
  * gf2x_ternary_fft_info_get_alloc_sizes call.
  *
@@ -287,7 +287,7 @@ extern int gf2x_ternary_fft_ift(
         gf2x_ternary_fft_ptr temp1) GF2X_EXPORTED;
 /* Compute the ift of the transform tr, to polynomial pointed to by c.
  * Attention: the size is given in number of *bits*, not in number of
- * unsigned longs.  temp1 must point to storage of size sizes[1], with
+ * mp_limb_t.  temp1 must point to storage of size sizes[1], with
  * sizes[] filled as in the gf2x_ternary_fft_info_get_alloc_sizes call.
  *
  * Returns 0 on success or GF2X_ERROR_OUT_OF_MEMORY (only minor extra

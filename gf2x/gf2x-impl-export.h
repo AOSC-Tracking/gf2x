@@ -37,6 +37,24 @@
  * We also activate the relevant includes.
  */
 
+#define GF2X_LEXGE2(X,Y,A,B) (X>A || (X == A && Y >= B))
+#define GF2X_LEXGE3(X,Y,Z,A,B,C) (X>A || (X == A && GF2X_LEXGE2(Y,Z,B,C)))
+#define GF2X_LEXLE2(X,Y,A,B) GF2X_LEXGE2(A,B,X,Y)
+#define GF2X_LEXLE3(X,Y,Z,A,B,C) GF2X_LEXGE3(A,B,C,X,Y,Z)
+
+#ifndef __GNUC__
+#define GF2X_GNUC_VERSION_ATLEAST(X,Y,Z) 0
+#define GF2X_GNUC_VERSION_EQUAL(X,Y,Z) 0
+#else
+#define GF2X_GNUC_VERSION_ATLEAST(X,Y,Z)     \
+    GF2X_LEXGE3(__GNUC__,__GNUC_MINOR__,__GNUC_PATCHLEVEL__,X,Y,Z)
+#define GF2X_GNUC_VERSION_EQUAL(X,Y,Z)     \
+    (__GNUC__ == (X) && __GNUC_MINOR__ == (Y) && __GNUC_PATCHLEVEL__ == (Z))
+#endif
+
+#define GF2X_GMP_VERSION_ATLEAST(X,Y,Z)     \
+    GF2X_LEXGE3(__GNU_MP_VERSION,__GNU_MP_VERSION_MINOR,__GNU_MP_VERSION_PATCHLEVEL,X,Y,Z)
+
 #ifndef	GF2X_MAYBE_UNUSED
 #if defined(__GNUC__)
 #define GF2X_MAYBE_UNUSED __attribute__ ((unused))
@@ -45,11 +63,18 @@
 #endif
 #endif
 
+#if GF2X_GNUC_VERSION_ATLEAST(3, 4, 0)
+#define gf2x_is_static_true(x) (__builtin_constant_p((x)) && (x))
+#define gf2x_static_assert(name, x) typedef char name[gf2x_is_static_true(x)] GF2X_MAYBE_UNUSED
+#else
+#define gf2x_static_assert(name, x) typedef char name[(x)] GF2X_MAYBE_UNUSED
+#endif
+
 #include <stdint.h>
 
 #ifdef  GF2X_HAVE_SSE2_SUPPORT
 #include <emmintrin.h>
-#if defined(__GNUC__) && __GNUC__ == 4 &&__GNUC_MINOR__ == 1
+#if GF2X_GNUC_VERSION_EQUAL(4, 1, 1)
 #define _gf2x_mm_cvtsi64_m64(u) _mm_cvtsi64x_m64((u))
 #else
 #define _gf2x_mm_cvtsi64_m64(u) _mm_cvtsi64_m64((u))

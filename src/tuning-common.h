@@ -28,6 +28,8 @@
 #ifndef TUNING_COMMON_H_
 #define TUNING_COMMON_H_
 
+#include <stdio.h>
+
 extern double mulstep;
 extern FILE * rp;
 

@@ -33,10 +33,10 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-GF2X_STORAGE_CLASS_mul2 void gf2x_mul2(unsigned long *c, const unsigned long *a, const unsigned long *b)
+GF2X_STORAGE_CLASS_mul2 void gf2x_mul2(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-   unsigned long t;
-   unsigned long u[2];
+   mp_limb_t t;
+   mp_limb_t u[2];
 
    gf2x_mul1 (c, a[0], b[0]);
    gf2x_mul1 (c+2, a[1], b[1]);

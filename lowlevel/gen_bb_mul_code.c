@@ -87,7 +87,7 @@ int main(int argc, char *argv[])
     printf("#define GF2X_MUL1_H_\n");
     printf("\n");
     printf("/* This file was generated automatically with\n");
-    printf("   %s %lu %lu. Don't edit it! */\n",
+    printf("   %s %d %d. Don't edit it! */\n",
 	   argv[0], w, K);
     printf("\n");
     printf(
@@ -105,7 +105,7 @@ int main(int argc, char *argv[])
 		// continue;	/* mul_1_n is no longer used */
 	    printf("GF2X_STORAGE_CLASS_mul_1_n mp_limb_t\n");
 	    printf
-		("gf2x_mul_1_n (mp_limb_t *cp, const mp_limb_t *bp, long sb, mp_limb_t a)\n");
+		("gf2x_mul_1_n (mp_limb_t *cp, const mp_limb_t *bp, mp_size_t sb, mp_limb_t a)\n");
 	} else if (fn == 2) {
 	    printf("GF2X_STORAGE_CLASS_addmul_1_n mp_limb_t\n");
 	    printf

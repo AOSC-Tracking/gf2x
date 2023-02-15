@@ -36,8 +36,6 @@
 #define	GF2X_TOOM_TUNING_INFO		"placeholder"
 #define GF2X_FFT_TUNING_INFO		"placeholder"
 
-#define GF2X_WORDSIZE           32
-
 #define GF2X_STORAGE_CLASS_mul1        static
 #define GF2X_STORAGE_CLASS_mul_1_n     static
 #define GF2X_STORAGE_CLASS_addmul_1_n  static

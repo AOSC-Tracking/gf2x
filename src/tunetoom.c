@@ -120,13 +120,13 @@ const char * gf2x_utoom_select_string[] = {
     [GF2X_SELECT_UNB_TC3U]  = "TC3U",
 };
 
-void tunetoom(long tablesz)
+void tunetoom(mp_size_t tablesz)
 {
-    long high, n;
+    mp_size_t high, n;
     int k;
     double T3[1], TK[1], TKX[1], TW[1], T3X[1], T4[1];
     double mint;
-    unsigned long *a, *b, *c, *d, *t;
+    mp_limb_t *a, *b, *c, *d, *t;
 
     high = tablesz;
     if (high < BESTMIN)
@@ -139,11 +139,11 @@ void tunetoom(long tablesz)
 	exit(1);
     }
 
-    a = (unsigned long *) malloc(high * sizeof(unsigned long));
-    b = (unsigned long *) malloc(high * sizeof(unsigned long));
-    c = (unsigned long *) malloc(2 * high * sizeof(unsigned long));
-    d = (unsigned long *) malloc(2 * high * sizeof(unsigned long));
-    t = (unsigned long *) malloc(gf2x_toomspace(high) * sizeof(unsigned long));
+    a = (mp_limb_t *) malloc(high * sizeof(mp_limb_t));
+    b = (mp_limb_t *) malloc(high * sizeof(mp_limb_t));
+    c = (mp_limb_t *) malloc(2 * high * sizeof(mp_limb_t));
+    d = (mp_limb_t *) malloc(2 * high * sizeof(mp_limb_t));
+    t = (mp_limb_t *) malloc(gf2x_toomspace(high) * sizeof(mp_limb_t));
 
     int count = 0;
 
@@ -244,7 +244,7 @@ void tunetoom(long tablesz)
 	printf("%1.2e %s\n", mint, gf2x_toom_select_string[k]);
         fprintf(rp, "toom %ld %d\n", n, k);
 	fflush(stdout);
-        long nn = MAX(n * mulstep, n + 1);
+        mp_size_t nn = MAX(n * mulstep, n + 1);
         for( ; n < nn && n <= high ; n++)
           gf2x_toom_best_tab[n - 1] = k;
     }
@@ -281,13 +281,13 @@ void tunetoom(long tablesz)
 
    The code is essentially the same as in HalfGCD.c   */
 
-static void gf2x_mul21(unsigned long *c, const unsigned long *b, long sb,
-		  const unsigned long *a, unsigned long *stk)
+static void gf2x_mul21(mp_limb_t *c, const mp_limb_t *b, mp_size_t sb,
+		  const mp_limb_t *a, mp_limb_t *stk)
 {
-    long i, j;
-    long sa = (sb + 1) / 2;
-    long sc = sa + sb;
-    unsigned long *v;
+    mp_size_t i, j;
+    mp_size_t sa = (sb + 1) / 2;
+    mp_size_t sc = sa + sb;
+    mp_limb_t *v;
     v = stk;
     stk += 2 * sa;
     for (i = 0; i < sc; i++)
@@ -308,13 +308,13 @@ static void gf2x_mul21(unsigned long *c, const unsigned long *b, long sb,
 	}
 
 	{
-	    const unsigned long *t;
+	    const mp_limb_t *t;
 	    t = a;
 	    a = b + i;
 	    b = t;
 	}
 	{
-	    long t;
+	    mp_size_t t;
 	    t = sa;
 	    sa = sb - i;
 	    sb = t;
@@ -324,9 +324,9 @@ static void gf2x_mul21(unsigned long *c, const unsigned long *b, long sb,
     while (1);
 }
 
-void checku(const unsigned long *a, const unsigned long *b, long n)
+void checku(const mp_limb_t *a, const mp_limb_t *b, mp_size_t n)
 {
-    long i;
+    mp_size_t i;
     for (i = 0; i < n; i++) {
 	if (a[i] == b[i]) continue;
         fprintf(stderr,
@@ -337,13 +337,13 @@ void checku(const unsigned long *a, const unsigned long *b, long n)
     }
 }
 
-void tuneutoom(long tabsz)
+void tuneutoom(mp_size_t tabsz)
 {
-    long high;
+    mp_size_t high;
     int k;
     double T3[1], TK[1];
     double mint;
-    unsigned long *a, *b, *c, *d, *t;
+    mp_limb_t *a, *b, *c, *d, *t;
 
     high = tabsz;
     if (high < BESTMINU)
@@ -356,18 +356,18 @@ void tuneutoom(long tabsz)
 	exit(1);
     }
 
-    long sa = high;
-    long sb = (sa + 1) / 2;
+    mp_size_t sa = high;
+    mp_size_t sb = (sa + 1) / 2;
 
-    long sp1 = gf2x_toomuspace(sa);	// space for mul_toom3u
-    long sp2 = gf2x_toomspace(sb) + 2 * sb;	// space for mul21
-    long sp = (sp1 > sp2) ? sp1 : sp2;
+    mp_size_t sp1 = gf2x_toomuspace(sa);	// space for mul_toom3u
+    mp_size_t sp2 = gf2x_toomspace(sb) + 2 * sb;	// space for mul21
+    mp_size_t sp = (sp1 > sp2) ? sp1 : sp2;
 
-    a = (unsigned long *) malloc(sa * sizeof(unsigned long));
-    b = (unsigned long *) malloc(sb * sizeof(unsigned long));
-    c = (unsigned long *) malloc(3 * sb * sizeof(unsigned long));
-    d = (unsigned long *) malloc(3 * sb * sizeof(unsigned long));
-    t = (unsigned long *) malloc(sp * sizeof(unsigned long));
+    a = (mp_limb_t *) malloc(sa * sizeof(mp_limb_t));
+    b = (mp_limb_t *) malloc(sb * sizeof(mp_limb_t));
+    c = (mp_limb_t *) malloc(3 * sb * sizeof(mp_limb_t));
+    d = (mp_limb_t *) malloc(3 * sb * sizeof(mp_limb_t));
+    t = (mp_limb_t *) malloc(sp * sizeof(mp_limb_t));
 
 
     for (sa = BESTMINU + 1; sa <= high; ) {
@@ -394,7 +394,7 @@ void tuneutoom(long tabsz)
 	printf("best:%1.2e %s\n", mint, gf2x_utoom_select_string[k]);
 	fflush(stdout);
         fprintf(rp, "utoom %ld %d\n", sa, k);
-        long nn = MAX(sa * mulstep, sa + 1);
+        mp_size_t nn = MAX(sa * mulstep, sa + 1);
         for( ; sa < nn && sa <= high ; sa++)
           gf2x_toom_best_utab[sa - 1] = k;
     }
@@ -425,7 +425,7 @@ void usage(int rc)
 
 int main(int argc, char *argv[])
 {
-    long tabsz1 = 0, tabsz2 = 0;
+    mp_size_t tabsz1 = 0, tabsz2 = 0;
 
     int nsz = 0;
 

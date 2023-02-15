@@ -265,11 +265,11 @@ void XXX_add(
 int XXX_dft(
         XXX_info_srcptr o,
         XXX_ptr tr,
-        const unsigned long * a,
+        const mp_limb_t * a,
         mp_bitcnt_t bits_a,
         XXX_ptr temp1);
 /* Compute the dft of the polynomial pointed to by a. Attention: the size
- * is given in number of *bits*, not in number of unsigned longs.  temp1
+ * is given in number of *bits*, not in number of mp_limb_t.  temp1
  * must point to storage of size sizes[1], with sizes[] filled as in the
  * XXX_info_get_alloc_sizes call.
  *
@@ -285,7 +285,7 @@ int XXX_ift(
         XXX_ptr temp1);
 /* Compute the ift of the transform tr, to polynomial pointed to by c.
  * Attention: the size is given in number of *bits*, not in number of
- * unsigned longs.  temp1 must point to storage of size sizes[1], with
+ * mp_limb_t.  temp1 must point to storage of size sizes[1], with
  * sizes[] filled as in the XXX_info_get_alloc_sizes call.
  *
  * Returns 0 on success or GF2X_ERROR_OUT_OF_MEMORY (only minor extra

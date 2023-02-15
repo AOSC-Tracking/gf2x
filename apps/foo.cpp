@@ -24,13 +24,14 @@
    Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
    02110-1301, USA.
 */
+#include <gmp.h>
 #include "gf2x.h"
 #include "gf2x/gf2x-small.h"
 #include "gf2x/gf2x-fft.h"
 
 int main()
 {
-    unsigned long a[5], b[5], c[10];
+    mp_limb_t a[5], b[5], c[10];
     gf2x_mul5(c, a, b);
 
 }

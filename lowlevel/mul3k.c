@@ -35,9 +35,9 @@
 
 /* specialized Karatsuba */
 GF2X_STORAGE_CLASS_mul3
-void gf2x_mul3 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul3 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[2], bb[2], ab[4], c24, c35;
+  mp_limb_t aa[2], bb[2], ab[4], c24, c35;
   gf2x_mul1 (c + 4, a[2], b[2]);
   gf2x_mul2 (c, a, b);
   aa[0] = a[0] ^ a[2];

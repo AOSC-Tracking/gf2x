@@ -267,8 +267,8 @@ void _mp2x_realloc(mp2x_ptr x, mp_size_t ns) { _mpz_realloc(x, ns); }
 
 void mp2x_mul(mp2x_ptr rop, mp2x_srcptr op1, mp2x_srcptr op2)
 {
-    size_t s1 = mpz_size(op1);
-    size_t s2 = mpz_size(op2);
+    mp_size_t s1 = mpz_size(op1);
+    mp_size_t s2 = mpz_size(op2);
     ASSERT(s1 >= 0);
     ASSERT(s2 >= 0);
     _mp2x_realloc(rop, s1 + s2);

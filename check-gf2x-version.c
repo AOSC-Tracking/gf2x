@@ -116,7 +116,7 @@ void fun() { gf2x_ternary_fft_compatible(0, 0); }
 #endif
 
 int main() {
-    unsigned long a = 0xdeadbeef, b=0xcafecafe, c[2];
+    mp_limb_t a = 0xdeadbeef, b=0xcafecafe, c[2];
     /* result: 0x5fff29e51e50684a; */
     gf2x_mul(c,&a,1,&b,1);
     return ((uint32_t) c[0] == 0x1e50684a) ? 0 : EXIT_FAILURE;

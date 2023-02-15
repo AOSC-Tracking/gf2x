@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -45,27 +45,28 @@
  * as to remove the false dependency on pclmul, that would be nice.
  */
 static inline __m128i
-GF2X_FUNC(mul5clk_c_mul1) (unsigned long a, unsigned long b)
+GF2X_FUNC(mul5clk_c_mul1) (mp_limb_t a, mp_limb_t b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     return _mm_clmulepi64_si128(_gf2x_mm_setr_epi64(a,0), _gf2x_mm_setr_epi64(b,0), 0);
 }
 
 
 GF2X_STORAGE_CLASS_mul5
-void gf2x_mul5 (unsigned long *c, const unsigned long *a,
-        const unsigned long *b)
+void gf2x_mul5 (mp_limb_t *c, const mp_limb_t *a,
+        const mp_limb_t *b)
 {
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))
   /* Montgomery formulae with 13 multiplications, see
      Five, Six, and Seven-Term {K}aratsuba-Like Formulae,
      IEEE Transactions on Computers, volume 54, number 3, p. 362-369, 2005 */
-  unsigned long ta[3], tb[3];
+  mp_limb_t ta[3], tb[3];
 
   ta[0] = a[0]  ^ a[4]         ; tb[0] = b[0]  ^ b[4];
   ta[1] = a[1]  ^ a[2]         ; tb[1] = b[1]  ^ b[2];
   ta[2] = a[3]  ^ ta[0]        ; tb[2] = b[3]  ^ tb[0];
 
-  unsigned long pa[8], pb[8];
+  mp_limb_t pa[8], pb[8];
   pa[0] = ta[1] ^ ta[2]        ; pb[0] = tb[1] ^ tb[2];
   pa[1] = a[2]  ^ ta[2]        ; pb[1] = b[2]  ^ tb[2];
   pa[2] = ta[0] ^ ta[1]        ; pb[2] = tb[0] ^ tb[1];

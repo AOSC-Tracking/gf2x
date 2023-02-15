@@ -97,9 +97,9 @@ extern int time_ift;
 extern "C" {
 #endif
 
-long ENGINE_mul(unsigned long ** H, unsigned long ** F, size_t Fl, unsigned long ** G, size_t Gl, int n);
+long ENGINE_mul(mp_limb_t ** H, mp_limb_t ** F, mp_size_t Fl, mp_limb_t ** G, mp_size_t Gl, int n);
 
-void set_extra_arg_from_n32bitwords(size_t n32 GF2X_MAYBE_UNUSED, long supplied);
+void set_extra_arg_from_n32bitwords(mp_size_t n32 GF2X_MAYBE_UNUSED, long supplied);
 
 #ifdef __cplusplus
 }

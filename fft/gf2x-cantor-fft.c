@@ -117,8 +117,8 @@ static inline void zeropad_transform(
 
 
 /*
-#define Kdst_elt        unsigned long *
-#define Ksrc_elt        const unsigned long *
+#define Kdst_elt        mp_limb_t *
+#define Ksrc_elt        const mp_limb_t *
 */
 
 // Kelt * fbase;
@@ -1135,6 +1135,8 @@ static inline void mulSi(unsigned int k, Kelt * f, size_t L, Kelt beta)
 /* This is one of the places where we really need unsigned long to be the
  * same as mp_limb_t ...
  */
+gf2x_static_assert(sizes_ok, sizeof(mp_limb_t) == sizeof(unsigned long));
+
 #define gf2x_clzl(x)         __builtin_clzl(x)
 #define gf2x_ctzl(x)         __builtin_ctzl(x)
 #else

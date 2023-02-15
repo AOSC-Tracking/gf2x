@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -45,8 +45,9 @@
  * as to remove the false dependency on pclmul, that would be nice.
  */
 static inline __m128i
-GF2X_FUNC(mul5k3_mul1) (unsigned long a, unsigned long b)
+GF2X_FUNC(mul5k3_mul1) (mp_limb_t a, mp_limb_t b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     return _mm_clmulepi64_si128(_gf2x_mm_setr_epi64(a,0), _gf2x_mm_setr_epi64(b,0), 0);
 }
 
@@ -55,10 +56,10 @@ GF2X_FUNC(mul5k3_mul1) (unsigned long a, unsigned long b)
 /* uses the variant of Karatsuba with 6 multiplications
    {d, 2} <- {a+2,1} * {b+2,1} */
 GF2X_STORAGE_CLASS_mul3 void
-GF2X_FUNC(mul5k3_mul3c) (unsigned long *c, const unsigned long *a, const unsigned long *b,
-            unsigned long *d)
+GF2X_FUNC(mul5k3_mul3c) (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+            mp_limb_t *d)
 {
-  unsigned long aa[3], bb[3];
+  mp_limb_t aa[3], bb[3];
   __m128i p0, p1, p2;
   __m128i pp0, pp1, pp2;
 
@@ -91,10 +92,10 @@ GF2X_FUNC(mul5k3_mul3c) (unsigned long *c, const unsigned long *a, const unsigne
 /* uses the variant of Karatsuba with 6 multiplications,
    assumes {d, 2} = {a+2,1} * {b+2,1} */
 GF2X_STORAGE_CLASS_mul3 void
-GF2X_FUNC(mul5k3_mul3b) (unsigned long *c, const unsigned long *a, const unsigned long *b,
-            const unsigned long *d)
+GF2X_FUNC(mul5k3_mul3b) (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+            const mp_limb_t *d)
 {
-  unsigned long aa[3], bb[3];
+  mp_limb_t aa[3], bb[3];
   __m128i p0, p1, p2;
   __m128i pp0, pp1, pp2;
 
@@ -126,9 +127,9 @@ GF2X_FUNC(mul5k3_mul3b) (unsigned long *c, const unsigned long *a, const unsigne
 
 /* based on mul5k_b.c, version with M(5)=M(2)+2M(3)-1=14 multiplications */
 GF2X_STORAGE_CLASS_mul5
-void gf2x_mul5 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul5 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[3], bb[3], ab[6], ab3, ab4, ab5, d[2];
+  mp_limb_t aa[3], bb[3], ab[6], ab3, ab4, ab5, d[2];
 
     gf2x_mul2 (c+6, a+3, b+3);
     GF2X_FUNC(mul5k3_mul3c) (c, a, b, d);

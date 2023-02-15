@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -45,8 +45,9 @@
  * as to remove the false dependency on pclmul, that would be nice.
  */
 static inline __m128i
-GF2X_FUNC(mul9k3_mul1) (unsigned long a, unsigned long b)
+GF2X_FUNC(mul9k3_mul1) (mp_limb_t a, mp_limb_t b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     __m128i aa = _gf2x_mm_setr_epi64(a, 0);
     __m128i bb = _gf2x_mm_setr_epi64(b, 0);
     return _mm_clmulepi64_si128(aa, bb, 0);
@@ -60,11 +61,11 @@ GF2X_FUNC(mul9k3_mul1) (unsigned long a, unsigned long b)
 
 /* same as mul5, but stores a[4]*b[4] into {d,2} */
 GF2X_STORAGE_CLASS_mul5
-void GF2X_FUNC(mul9k3_mul5c) (unsigned long *c, const unsigned long *a,
-                        const unsigned long *b, unsigned long *d)
+void GF2X_FUNC(mul9k3_mul5c) (mp_limb_t *c, const mp_limb_t *a,
+                        const mp_limb_t *b, mp_limb_t *d)
 {
   /* Montgomery formulae with 13 multiplications */
-  unsigned long ta[3], tb[3], pa[8], pb[8];
+  mp_limb_t ta[3], tb[3], pa[8], pb[8];
   __m128i p0, p2, p4, p6, p8, p10, p12, p14, p16, p18, p20, p22, p24;
   __m128i t0, t2, t4, t6, t8, t10, t12;
   ta[0] = a[0]  ^ a[4]         ; tb[0] = b[0]  ^ b[4];
@@ -120,11 +121,11 @@ void GF2X_FUNC(mul9k3_mul5c) (unsigned long *c, const unsigned long *a,
 
 /* same as mul5, but assumes {d,2} contains a[4]*b[4] */
 GF2X_STORAGE_CLASS_mul5
-void GF2X_FUNC(mul9k3_mul5b) (unsigned long *c, const unsigned long *a,
-                        const unsigned long *b, const unsigned long *d)
+void GF2X_FUNC(mul9k3_mul5b) (mp_limb_t *c, const mp_limb_t *a,
+                        const mp_limb_t *b, const mp_limb_t *d)
 {
   /* Montgomery formulae with 13 multiplications */
-  unsigned long ta[3], tb[3], pa[8], pb[8];
+  mp_limb_t ta[3], tb[3], pa[8], pb[8];
   __m128i p0, p2, p4, p6, p8, p10, p12, p14, p16, p18, p20, p22, p24;
   __m128i t0, t2, t4, t6, t8, t10, t12;
 
@@ -183,9 +184,9 @@ void GF2X_FUNC(mul9k3_mul5b) (unsigned long *c, const unsigned long *a,
    1 call to mul4 and 2 calls to mul5 minus one multiplication, i.e.,
    34 multiplications with mul5clk_c */
 GF2X_STORAGE_CLASS_mul9
-void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul9 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[5], bb[5], ab[10], ab5, ab6, ab7, ab8, ab9, d[2];
+    mp_limb_t aa[5], bb[5], ab[10], ab5, ab6, ab7, ab8, ab9, d[2];
 
     gf2x_mul4 (c+10, a+5, b+5);
     GF2X_FUNC(mul9k3_mul5c) (c, a, b, d); /* a[4]*b[4] is cached in d */

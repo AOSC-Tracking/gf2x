@@ -28,6 +28,7 @@
 #define GF2X_CANTOR_FIELD_IMPL_H_
 
 #include <string.h>
+#include <gmp.h>
 
 #include "fft/gf2x-cantor-fft.h"
 #include "fft/gf2x-fft-impl-utils.h"
@@ -37,10 +38,6 @@
 
 #ifndef GF2X_CANTOR_BASE_FIELD_SIZE
 #error "GF2X_CANTOR_BASE_FIELD_SIZE must be defined"
-#endif
-
-#ifndef GF2X_WORDSIZE
-#error "GF2X_WORDSIZE must be defined"
 #endif
 
 #ifdef __cplusplus
@@ -53,7 +50,7 @@ extern "C" {
  *
  * We have two influential macros
  *   GF2X_CANTOR_BASE_FIELD_SIZE  (128 or 64)
- *   GF2X_WORDSIZE  (64 or 32)
+ *   GMP_LIMB_BITS  (64 or 32)
  *
  * The interfaces that we need are
  *  elt
@@ -79,9 +76,9 @@ typedef gf2x_cantor_fft_elt Kelt;
 typedef gf2x_cantor_fft_dst_elt Kdst_elt;
 typedef gf2x_cantor_fft_src_elt Ksrc_elt;
 
-typedef unsigned long Kelt_ur[2 * GF2X_CANTOR_BASE_FIELD_SIZE / GF2X_WORDSIZE];
-typedef unsigned long* Kdst_elt_ur;
-typedef const unsigned long* Ksrc_elt_ur;
+typedef mp_limb_t Kelt_ur[2 * GF2X_CANTOR_BASE_FIELD_SIZE / GMP_LIMB_BITS];
+typedef mp_limb_t* Kdst_elt_ur;
+typedef const mp_limb_t* Ksrc_elt_ur;
 
 static inline void Kset(Kdst_elt r, Ksrc_elt s)
 {
@@ -138,13 +135,13 @@ static inline void Kmul(Kdst_elt r, Ksrc_elt s1, Ksrc_elt s2)
 
 static inline void Kmul_ur(Kdst_elt_ur t, Ksrc_elt s1, Ksrc_elt s2)
 {
-#if GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GF2X_WORDSIZE == 64
+#if GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GMP_LIMB_BITS == 64
     gf2x_mul2(t, s1, s2);
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GF2X_WORDSIZE == 32
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GMP_LIMB_BITS == 32
     gf2x_mul4(t, s1, s2);
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GF2X_WORDSIZE == 64
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GMP_LIMB_BITS == 64
     gf2x_mul1(t, *s1, *s2);
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GF2X_WORDSIZE == 32
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GMP_LIMB_BITS == 32
     gf2x_mul2(t, s1, s2);
 #else
 #error "Unsupported combination"
@@ -155,8 +152,8 @@ static inline void Kmul_ur(Kdst_elt_ur t, Ksrc_elt s1, Ksrc_elt s2)
 
 static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
 {
-#if GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GF2X_WORDSIZE == 64
-    unsigned long z;
+#if GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GMP_LIMB_BITS == 64
+    mp_limb_t z;
     z = t[3];
     /* t[2],t[1] += z * X^128 = z * (X^7 + X^2 + X + 1) */
     t[1] ^= (z << 7) ^ (z << 2) ^ (z << 1) ^ z;
@@ -165,17 +162,17 @@ static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
     z = t[2];
     r[0] = t[0] ^ (z << 7) ^ (z << 2) ^ (z << 1) ^ z;
     r[1] = t[1] ^ (z >> 57) ^ (z >> 62) ^ (z >> 63);
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GF2X_WORDSIZE == 64
-    unsigned long s[2];
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GMP_LIMB_BITS == 64
+    mp_limb_t s[2];
     /* 63 excess bits */
     {
-        unsigned long z;
+        mp_limb_t z;
         z = t[0];
         s[0] = z;
     }
-    memset(s + 1, 0, 1 * sizeof(unsigned long));
+    memset(s + 1, 0, 1 * sizeof(mp_limb_t));
     {
-        unsigned long z;
+        mp_limb_t z;
         z = t[1];
         s[0] ^= z << 4;
         s[0] ^= z << 3;
@@ -188,23 +185,23 @@ static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
     }
     /* 3 excess bits */
     {
-        unsigned long z;
+        mp_limb_t z;
         z = s[0];
         r[0] = z;
     }
     {
-        unsigned long z;
+        mp_limb_t z;
         z = s[1];
         r[0] ^= z << 4;
         r[0] ^= z << 3;
         r[0] ^= z << 1;
         r[0] ^= z;
     }
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GF2X_WORDSIZE == 32
-    unsigned long s[5];
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 128 && GMP_LIMB_BITS == 32
+    mp_limb_t s[5];
     /* 127 excess bits */
     {
-        unsigned long z;
+        mp_limb_t z;
         z = t[0];
         s[0] = z;
         z = t[1];
@@ -214,9 +211,9 @@ static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
         z = t[3];
         s[3] = z;
     }
-    memset(s + 4, 0, 1 * sizeof(unsigned long));
+    memset(s + 4, 0, 1 * sizeof(mp_limb_t));
     {
-        unsigned long z;
+        mp_limb_t z;
         z = t[4];
         s[0] ^= z << 7;
         s[0] ^= z << 2;
@@ -264,7 +261,7 @@ static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
     }
     /* 6 excess bits */
     {
-        unsigned long z;
+        mp_limb_t z;
         z = s[0];
         r[0] = z;
         z = s[1];
@@ -275,26 +272,26 @@ static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
         r[3] = z;
     }
     {
-        unsigned long z;
+        mp_limb_t z;
         z = s[4];
         r[0] ^= z << 7;
         r[0] ^= z << 2;
         r[0] ^= z << 1;
         r[0] ^= z;
     }
-#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GF2X_WORDSIZE == 32
-    unsigned long s[3];
+#elif GF2X_CANTOR_BASE_FIELD_SIZE == 64 && GMP_LIMB_BITS == 32
+    mp_limb_t s[3];
     /* 63 excess bits */
     {
-        unsigned long z;
+        mp_limb_t z;
         z = t[0];
         s[0] = z;
         z = t[1];
         s[1] = z;
     }
-    memset(s + 2, 0, 1 * sizeof(unsigned long));
+    memset(s + 2, 0, 1 * sizeof(mp_limb_t));
     {
-        unsigned long z;
+        mp_limb_t z;
         z = t[2];
         s[0] ^= z << 4;
         s[0] ^= z << 3;
@@ -318,14 +315,14 @@ static inline void Kreduce(Kdst_elt r, Kdst_elt_ur t)
     }
     /* 3 excess bits */
     {
-        unsigned long z;
+        mp_limb_t z;
         z = s[0];
         r[0] = z;
         z = s[1];
         r[1] = z;
     }
     {
-        unsigned long z;
+        mp_limb_t z;
         z = s[2];
         r[0] ^= z << 4;
         r[0] ^= z << 3;

@@ -60,20 +60,20 @@ const char * gf2x_toom_gpl_status="GPL-licensed GF2X";
 
 /* c <- a + b */
 static
-void Add (unsigned long *c, const unsigned long *a, const unsigned long *b,
-          long n)
+void Add (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+          mp_size_t n)
 {
-    long i;
+    mp_size_t i;
     for (i = 0; i < n; i++)
 	c[i] = a[i] ^ b[i];
 }
 
 /* {d,n} <- {a,n} + {b,n} + {c,k} with k <= n */
 static void
-Add2 (unsigned long *d, const unsigned long *a, const unsigned long *b,
-      long n, const unsigned long *c, long k)
+Add2 (mp_limb_t *d, const mp_limb_t *a, const mp_limb_t *b,
+      mp_size_t n, const mp_limb_t *c, mp_size_t k)
 {
-  long i;
+  mp_size_t i;
   for (i = 0; i < k; i++)
     d[i] = a[i] ^ b[i] ^ c[i];
   for (; i < n; i++)
@@ -82,10 +82,10 @@ Add2 (unsigned long *d, const unsigned long *a, const unsigned long *b,
 
 /* c <- c + a + b */
 static
-void Add3(unsigned long *c, const unsigned long *a, const unsigned long *b,
-	  long n)
+void Add3(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+	  mp_size_t n)
 {
-    long i;
+    mp_size_t i;
     for (i = 0; i < n; i++)
 	c[i] ^= a[i] ^ b[i];
 }
@@ -93,14 +93,14 @@ void Add3(unsigned long *c, const unsigned long *a, const unsigned long *b,
 /* c <- a + x * b, return carry out.
    Warning: c might overlap with b. */
 static
-unsigned long AddLsh1(unsigned long *c, const unsigned long *a,
-		      const unsigned long *b, long n)
+mp_limb_t AddLsh1(mp_limb_t *c, const mp_limb_t *a,
+		      const mp_limb_t *b, mp_size_t n)
 {
-    unsigned long cy = 0UL, t;
-    long i;
+    mp_limb_t cy = 0UL, t;
+    mp_size_t i;
     for (i = 0; i < n; i++) {
 	t = a[i] ^ ((b[i] << 1) | cy);
-	cy = b[i] >> (GF2X_WORDSIZE - 1);
+	cy = b[i] >> (GMP_LIMB_BITS - 1);
 	c[i] = t;
     }
     return cy;
@@ -109,30 +109,30 @@ unsigned long AddLsh1(unsigned long *c, const unsigned long *a,
 /* c <- x * {a, n} + x^2 * {b, r} with r <= n, return carry out.
    c should not overlap with a nor b. */
 static
-unsigned long AddLsh12a (unsigned long *c, const unsigned long *a, long n,
-                         const unsigned long *b, long r)
+mp_limb_t AddLsh12a (mp_limb_t *c, const mp_limb_t *a, mp_size_t n,
+                         const mp_limb_t *b, mp_size_t r)
 {
-    unsigned long cy = 0UL;
-    long i;
+    mp_limb_t cy = 0UL;
+    mp_size_t i;
     for (i = 0; i < r; i++) {
       c[i] = (a[i] << 1) ^ (b[i] << 2) ^ cy;
-      cy = a[i] >> (GF2X_WORDSIZE - 1) ^ b[i] >> (GF2X_WORDSIZE - 2);
+      cy = a[i] >> (GMP_LIMB_BITS - 1) ^ b[i] >> (GMP_LIMB_BITS - 2);
     }
     for (; i < n; i++)
       {
         c[i] = (a[i] << 1) ^ cy;
-        cy = a[i] >> (GF2X_WORDSIZE - 1);
+        cy = a[i] >> (GMP_LIMB_BITS - 1);
       }
     return cy;
 }
 
 /* c <- a + cy, return carry out (0 for n > 0, cy for n=0) */
 static
-unsigned long Add1(unsigned long *c, const unsigned long *a, long n,
-		   unsigned long cy)
+mp_limb_t Add1(mp_limb_t *c, const mp_limb_t *a, mp_size_t n,
+		   mp_limb_t cy)
 {
     if (n) {
-	long i;
+	mp_size_t i;
 	c[0] = a[0] ^ cy;
 	for (i = 1; i < n; i++)
 	    c[i] = a[i];
@@ -141,43 +141,43 @@ unsigned long Add1(unsigned long *c, const unsigned long *a, long n,
 	return cy;
 }
 
-/* let c = q*(1+x^2) + X^n*r with X = x^GF2X_WORDSIZE and deg(r) < 2
+/* let c = q*(1+x^2) + X^n*r with X = x^GMP_LIMB_BITS and deg(r) < 2
    then c <- q, returns r.
    (Algorithm from Michel Quercia.)
 */
-static unsigned long DivOnePlusX2(unsigned long * c, long n)
+static mp_limb_t DivOnePlusX2(mp_limb_t * c, mp_size_t n)
 {
-    unsigned long t = 0;
-    long i;
-#if (GF2X_WORDSIZE == 64)
-    /* mask[t] = t * (1 + x^2 + x^4 + ... + x^(GF2X_WORDSIZE-2)) */
-    unsigned long mask[4] = {0UL, 0x5555555555555555UL,
+    mp_limb_t t = 0;
+    mp_size_t i;
+#if (GMP_LIMB_BITS == 64)
+    /* mask[t] = t * (1 + x^2 + x^4 + ... + x^(GMP_LIMB_BITS-2)) */
+    mp_limb_t mask[4] = {0UL, 0x5555555555555555UL,
                              0xAAAAAAAAAAAAAAAAUL, 0xFFFFFFFFFFFFFFFFUL};
-#elif (GF2X_WORDSIZE == 32)
-    unsigned long mask[4] = {0UL, 0x55555555UL, 0xAAAAAAAAUL, 0xFFFFFFFFUL};
+#elif (GMP_LIMB_BITS == 32)
+    mp_limb_t mask[4] = {0UL, 0x55555555UL, 0xAAAAAAAAUL, 0xFFFFFFFFUL};
 #else
-#error "GF2X_WORDSIZE should be 32 or 64"
+#error "GMP_LIMB_BITS should be 32 or 64"
 #endif
 
     for (i = 0; i < n; i++) {
         /* invariant: t < 4 */
 #ifndef GF2X_HAVE_PCLMUL_SUPPORT
-        unsigned long u;
-        /* u <- c[i] * (1 + x^2 + x^4 + ... + x^(GF2X_WORDSIZE-2)) */
+        mp_limb_t u;
+        /* u <- c[i] * (1 + x^2 + x^4 + ... + x^(GMP_LIMB_BITS-2)) */
         u = c[i] ^ (c[i] << 2);
 	u ^= u << 4;
 	u ^= u << 8;
 	u ^= u << 16;
-#if (GF2X_WORDSIZE == 64)
+#if (GMP_LIMB_BITS == 64)
 	u ^= u << 32;
 #endif
 	c[i] = u ^ mask[t];
 #else /* use pclmul */
-        unsigned long cc[2];
+        mp_limb_t cc[2];
         gf2x_mul1 (cc, c[i], 0x5555555555555555UL);
         c[i] = cc[0] ^ mask[t];
 #endif
-	t = c[i] >> (GF2X_WORDSIZE - 2);
+	t = c[i] >> (GMP_LIMB_BITS - 2);
     }
     return t;
 }
@@ -204,15 +204,15 @@ static unsigned long DivOnePlusX2(unsigned long * c, long n)
 
 /* c <- ( c + b )/x, return carry */
 static
-unsigned long Rsh1Add(unsigned long *c, const unsigned long *b, long n)
+mp_limb_t Rsh1Add(mp_limb_t *c, const mp_limb_t *b, mp_size_t n)
 {
-    unsigned long cy = 0, t;
+    mp_limb_t cy = 0, t;
 
-    long i;
+    mp_size_t i;
 
     for (i = n - 1; i >= 0; i--) {
 	t = c[i] ^ b[i];
-	cy <<= GF2X_WORDSIZE - 1;
+	cy <<= GMP_LIMB_BITS - 1;
 	c[i] = (t >> 1) | cy;
 	cy = t;
     }
@@ -220,17 +220,17 @@ unsigned long Rsh1Add(unsigned long *c, const unsigned long *b, long n)
 }
 
 /* c <- ( c + b )/x + a, return carry */
-static unsigned long
-Rsh1Adda (unsigned long *c, const unsigned long *b, const unsigned long *a,
-          long n)
+static mp_limb_t
+Rsh1Adda (mp_limb_t *c, const mp_limb_t *b, const mp_limb_t *a,
+          mp_size_t n)
 {
-    unsigned long cy = 0, t;
+    mp_limb_t cy = 0, t;
 
-    long i;
+    mp_size_t i;
 
     for (i = n - 1; i >= 0; i--) {
         t = c[i] ^ b[i];
-	cy <<= GF2X_WORDSIZE - 1;
+	cy <<= GMP_LIMB_BITS - 1;
 	c[i] = (t >> 1) ^ cy ^ a[i];
 	cy = t;
     }
@@ -239,76 +239,76 @@ Rsh1Adda (unsigned long *c, const unsigned long *b, const unsigned long *a,
 
 /* c <- c + (1+x^3) * b, return carry out */
 static
-unsigned long AddLsh13(unsigned long *c, const unsigned long *b, long n)
+mp_limb_t AddLsh13(mp_limb_t *c, const mp_limb_t *b, mp_size_t n)
 {
-    unsigned long cy = 0UL, t;
+    mp_limb_t cy = 0UL, t;
 
-    long i;
+    mp_size_t i;
 
     for (i = 0; i < n; i++) {
 	t = b[i];
 	c[i] ^= t ^ (t << 3) ^ cy;
-	cy = t >> (GF2X_WORDSIZE - 3);
+	cy = t >> (GMP_LIMB_BITS - 3);
     }
     return cy;
 }
 
 /* c <- c + a + b + d */
 static
-void Add4(unsigned long *c, const unsigned long *a, const unsigned long *b,
-	  const unsigned long *d, long n)
+void Add4(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+	  const mp_limb_t *d, mp_size_t n)
 {
-    long i;
+    mp_size_t i;
     for (i = 0; i < n; i++)
 	c[i] ^= a[i] ^ b[i] ^ d[i];
 }
 
-/* let c = q*(1+x) + X^n*r with X = x^GF2X_WORDSIZE and deg(r) < 1
+/* let c = q*(1+x) + X^n*r with X = x^GMP_LIMB_BITS and deg(r) < 1
    then c <- q, returns r.
    (Algorithm from Michel Quercia.)
 */
 static
-unsigned long DivOnePlusX(unsigned long *c, long n)
+mp_limb_t DivOnePlusX(mp_limb_t *c, mp_size_t n)
 {
-    unsigned long t = 0;
-    long i;
-#if (GF2X_WORDSIZE == 64)
-    /* mask[t] = t * (1 + x + x^2 + ... + x^(GF2X_WORDSIZE-1)) */
-    unsigned long mask[2] = {0UL, 0xFFFFFFFFFFFFFFFFUL};
-#elif (GF2X_WORDSIZE == 32)
-    unsigned long mask[2] = {0UL, 0xFFFFFFFFUL};
+    mp_limb_t t = 0;
+    mp_size_t i;
+#if (GMP_LIMB_BITS == 64)
+    /* mask[t] = t * (1 + x + x^2 + ... + x^(GMP_LIMB_BITS-1)) */
+    mp_limb_t mask[2] = {0UL, 0xFFFFFFFFFFFFFFFFUL};
+#elif (GMP_LIMB_BITS == 32)
+    mp_limb_t mask[2] = {0UL, 0xFFFFFFFFUL};
 #else
-#error "GF2X_WORDSIZE should be 32 or 64"
+#error "GMP_LIMB_BITS should be 32 or 64"
 #endif
 
     for (i = 0; i < n; i++) {
         /* invariant: t < 2 */
 #ifndef GF2X_HAVE_PCLMUL_SUPPORT
-        unsigned long u;
-        /* u <- c[i] * (1 + x + x^2 + ... + x^(GF2X_WORDSIZE-1)) */
+        mp_limb_t u;
+        /* u <- c[i] * (1 + x + x^2 + ... + x^(GMP_LIMB_BITS-1)) */
         u = c[i] ^ (c[i] << 1);
 	u ^= u << 2;
 	u ^= u << 4;
 	u ^= u << 8;
 	u ^= u << 16;
-#if (GF2X_WORDSIZE == 64)
+#if (GMP_LIMB_BITS == 64)
 	u ^= u << 32;
 #endif
         c[i] = u ^ mask[t];
 #else /* use pclmul */
-        unsigned long cc[2];
+        mp_limb_t cc[2];
         gf2x_mul1 (cc, c[i], 0xFFFFFFFFFFFFFFFFUL);
         c[i] = cc[0] ^ mask[t];
 #endif
-	t = c[i] >> (GF2X_WORDSIZE - 1);
+	t = c[i] >> (GMP_LIMB_BITS - 1);
     }
     return t;
 }
 
 #if (defined(DEBUG))
-static void dump(const unsigned long *a, long n)
+static void dump(const mp_limb_t *a, mp_size_t n)
 {
-    long i;
+    mp_size_t i;
     for (i = 0; i < n; i++) {
 	printf("+%lu*X^%lu", a[i], i);
 	if ((i + 1) % 3 == 0)
@@ -379,17 +379,17 @@ quit;
   where k = ceil(n/3).
  */
 
-void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
-	     const unsigned long *b, long n, unsigned long *stk)
+void gf2x_mul_tc3(mp_limb_t *c, const mp_limb_t *a,
+	     const mp_limb_t *b, mp_size_t n, mp_limb_t *stk)
 {
-    long k = (n + 2) / 3;	/* ceil(n/3) */
-    long r = n - 2 * k;
-    unsigned long cy;
-    unsigned long *W0 = c;
-    unsigned long *W1 = stk;
-    unsigned long *W2 = c + 2 * k;
-    unsigned long *W3 = stk + 2 * k;
-    unsigned long *W4 = c + 4 * k;
+    mp_size_t k = (n + 2) / 3;	/* ceil(n/3) */
+    mp_size_t r = n - 2 * k;
+    mp_limb_t cy;
+    mp_limb_t *W0 = c;
+    mp_limb_t *W1 = stk;
+    mp_limb_t *W2 = c + 2 * k;
+    mp_limb_t *W3 = stk + 2 * k;
+    mp_limb_t *W4 = c + 4 * k;
 
     assert(c != a);
     assert(c != b);
@@ -494,7 +494,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 /* \\W2 = ( W2 + W0 + W3*y + W4*(y^4+y) ) / (y^2+y) */
     /* W2 has 2k words + at most 3 bits (stored in cy), W0 has 2k words */
     Rsh1Adda (W2, W0, W3, 2 * k);
-    W2[2 * k - 1] ^= cy << (GF2X_WORDSIZE - 1);
+    W2[2 * k - 1] ^= cy << (GMP_LIMB_BITS - 1);
     /* now W2 has at most 2k words + 3 bits (cy >> 1), but since the final
        results will have 2k words only, we can ignore cy. */
     cy = AddLsh13(W2, W4, 2 * r);
@@ -511,7 +511,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 /* W3 = ( W3 + W1 ) / (y*(y+1)) */
 /* W3 == ( c3 )  \\ check */
     Rsh1Add(W3, W1, 2 * k);
-    W3[2 * k - 1] |= W3[2 * k] << (GF2X_WORDSIZE - 1);
+    W3[2 * k - 1] |= W3[2 * k] << (GMP_LIMB_BITS - 1);
     DivOnePlusX(W3, 2 * k);
 
 /* W1 = W1 + W4 */
@@ -576,8 +576,8 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 */
 
 
-void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
-	      const unsigned long * b, unsigned long * stk)
+void gf2x_mul_tc3u(mp_limb_t * c, const mp_limb_t * a, mp_size_t sa,
+	      const mp_limb_t * b, mp_limb_t * stk)
 {
     ASSERT(sa >= MINI_GF2X_MUL_TOOMU_THRESHOLD);
     // n should be at least 6 for internal
@@ -585,33 +585,33 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     // have size at least 9, so need
     // sa >= 33.
 
-    long n = (sa + 1) / 2;	// Assume sb == n == ceil(sa/2)
-    long k = (n + 1) / 2;	// ceil(n/2)
-    long d = n & 1;		// d = odd(n) = 2k - n, n = 2k - d
-    long rb = n - k;		// Size(b1) = k - d
-    long ra = sa - 3 * k;	// Size(a3) = ra = k - 2d - odd(sa)
-    long sc = sa + n;		// Size(c) = 6k - 3d - odd(sa)
+    mp_size_t n = (sa + 1) / 2;	// Assume sb == n == ceil(sa/2)
+    mp_size_t k = (n + 1) / 2;	// ceil(n/2)
+    mp_size_t d = n & 1;		// d = odd(n) = 2k - n, n = 2k - d
+    mp_size_t rb = n - k;		// Size(b1) = k - d
+    mp_size_t ra = sa - 3 * k;	// Size(a3) = ra = k - 2d - odd(sa)
+    mp_size_t sc = sa + n;		// Size(c) = 6k - 3d - odd(sa)
 
-    const unsigned long *a0 = a;	// Aliases for four parts of a
-    const unsigned long *a1 = a0 + k;
-    const unsigned long *a2 = a1 + k;
-    const unsigned long *a3 = a2 + k;
-    const unsigned long *b0 = b;	// Aliases for two parts of b
-    const unsigned long *b1 = b0 + k;
+    const mp_limb_t *a0 = a;	// Aliases for four parts of a
+    const mp_limb_t *a1 = a0 + k;
+    const mp_limb_t *a2 = a1 + k;
+    const mp_limb_t *a3 = a2 + k;
+    const mp_limb_t *b0 = b;	// Aliases for two parts of b
+    const mp_limb_t *b1 = b0 + k;
 
-    long k2 = 2 * (k + 3);	// Size of temporary arrays
+    mp_size_t k2 = 2 * (k + 3);	// Size of temporary arrays
 
-    unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
-    unsigned long *W1 = stk;
-    unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
-    unsigned long *W3 = W1 + k2;
-    unsigned long *W4 = W3 + k2;	// But not W4 as W2 too large
-    unsigned long *W5 = W4 + k2;	// W5 is synonymous with W3 in
+    mp_limb_t *W0 = c;		// Overlap W0 (size 2*k) with c
+    mp_limb_t *W1 = stk;
+    mp_limb_t *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
+    mp_limb_t *W3 = W1 + k2;
+    mp_limb_t *W4 = W3 + k2;	// But not W4 as W2 too large
+    mp_limb_t *W5 = W4 + k2;	// W5 is synonymous with W3 in
     // Bodrato's paper
     stk += 4 * k2;		// 4 temporaries of size k2
 
-    unsigned long s, t;
-    long j;
+    mp_limb_t s, t;
+    mp_size_t j;
 
 // In the comments y = x**w where w = wordlength = NTL_BITS_PER_LONG
 // y can be thought of as a w-bit shift operator.
@@ -691,7 +691,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     t = 0;
     for (j = 1; j < ra; j++)	// Usual case, ra-1 iterations
     {
-	unsigned long u;
+	mp_limb_t u;
 	u = W0[j];
 	W0[j] = u ^ a0[j];
 	s = a3[j - 1];
@@ -723,7 +723,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     W4[0] = W2[0] ^ b1[0];
     t = b1[0];
     for (j = 1; j < rb; j++) {
-	unsigned long s;
+	mp_limb_t s;
 	s = W2[j] ^ t;
 	W2[j] = s;
 	t = b1[j];
@@ -770,7 +770,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 // W2 += W0 == C(y) + C(0)
 
     for (j = 0; j < 2 * k; j++) {	// First 2*k iterations
-	unsigned long s;
+	mp_limb_t s;
 	s = W2[j];
 	W3[j] ^= s;		// Size(W0) = 2*k
 	W2[j] = s ^ W0[j];	// other sizes 2*rb + 4
@@ -810,7 +810,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 // W3 += W1 == c3*y*(1+y)
 
     for (j = 0; j < 2 * k; j++) {
-	unsigned long s;
+	mp_limb_t s;
 	s = W0[j] ^ W1[j];
 	W1[j] = s;		// Size(W0) = Size(W1) = 2*k
 	W3[j] ^= s;		// Size(W3) = 2*rb + 4 > 2*k
@@ -833,21 +833,21 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     //  <= Size(W3) == 2*rb + 2
     //  <  Size(W2) == 2*rb + 3
     for (j = 0; j < 2 * rb; j++) {	// Usual case
-	unsigned long s;
+	mp_limb_t s;
 	s = W2[j];
 	W1[j] ^= s ^ W4[j];
 	W2[j] = s ^ W3[j];
     }
 
     for (; j < 2 * k; j++) {	// Next 2*d iterations
-	unsigned long s;
+	mp_limb_t s;
 	s = W2[j];
 	W1[j] ^= s;		// No W4[j] here
 	W2[j] = s ^ W3[j];
     }
 
     for (; j < 2 * rb + 2; j++) {	// Next 2*(1-d) iterations
-	unsigned long s;
+	mp_limb_t s;
 	s = W2[j];
 	W1[j] = s;		// Extending size of W1
 	W2[j] = s ^ W3[j];
@@ -913,34 +913,34 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 
 #if 0
-void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned long * b,
-	      long n, unsigned long * stk)
+void gf2x_mul_tc3w(mp_limb_t * c, const mp_limb_t * a, const mp_limb_t * b,
+	      mp_size_t n, mp_limb_t * stk)
 {
-    long k = (n + 2) / 3;	// size of a0, a1, b0, b1
-    long r = n - 2 * k;		// size of a2, b2
-    long d = (r < k) ? 1 : 0;	// 1 if r < k, 0 otherwise
-    long kd = k - d;
+    mp_size_t k = (n + 2) / 3;	// size of a0, a1, b0, b1
+    mp_size_t r = n - 2 * k;		// size of a2, b2
+    mp_size_t d = (r < k) ? 1 : 0;	// 1 if r < k, 0 otherwise
+    mp_size_t kd = k - d;
 
-    const unsigned long *a0 = a;	// Aliases for three parts of a
-    const unsigned long *a1 = a + k;
-    const unsigned long *a2 = a + 2 * k;
-    const unsigned long *b0 = b;	// Ditto for b
-    const unsigned long *b1 = b + k;
-    const unsigned long *b2 = b + 2 * k;
+    const mp_limb_t *a0 = a;	// Aliases for three parts of a
+    const mp_limb_t *a1 = a + k;
+    const mp_limb_t *a2 = a + 2 * k;
+    const mp_limb_t *b0 = b;	// Ditto for b
+    const mp_limb_t *b1 = b + k;
+    const mp_limb_t *b2 = b + 2 * k;
 
-    long k2 = 2 * (k + 2);	// Size of temporary arrays
+    mp_size_t k2 = 2 * (k + 2);	// Size of temporary arrays
 
-    unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
-    unsigned long *W1 = stk;
-    unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
-    unsigned long *W3 = W1 + k2;
-    unsigned long *W4 = W3 + k2;	// But not W4 as W2 too large
-    unsigned long *W5 = W4 + k2;	// W5 is synonymous with W3 in
+    mp_limb_t *W0 = c;		// Overlap W0 (size 2*k) with c
+    mp_limb_t *W1 = stk;
+    mp_limb_t *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
+    mp_limb_t *W3 = W1 + k2;
+    mp_limb_t *W4 = W3 + k2;	// But not W4 as W2 too large
+    mp_limb_t *W5 = W4 + k2;	// W5 is synonymous with W3 in
     // Bodrato's mul-tc3.c
     stk += 4 * k2;		// 4 temporaries of size k2
 
-    long j;
-    unsigned long s, u2, v2;
+    mp_size_t j;
+    mp_limb_t s, u2, v2;
 
 // In the comments y = x**w where w = wordlength = NTL_BITS_PER_LONG
 // y can be thought of as a w-bit shift operator.
@@ -971,7 +971,7 @@ void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned lo
     W2[0] = b0[0] ^ b1[0] ^ (v2 = b2[0]);
     for (j = 1; j < r; j++)	// Next r-1 iterations
     {				// This is the usual case
-	unsigned long u1, v1;
+	mp_limb_t u1, v1;
 	W0[j + 1] = (u1 = a1[j]) ^ u2;	// Size(a1) = Size(b1) = k
 	W4[j + 1] = (v1 = b1[j]) ^ v2;
 	W5[j] = a0[j] ^ u1 ^ (u2 = a2[j]);	// Size(a2) = Size(b2) = r
@@ -1005,7 +1005,7 @@ void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned lo
 
     for (j = 0; j < k; j++)	// First k iterations
     {
-	unsigned long u, v;
+	mp_limb_t u, v;
 	W5[j] ^= (u = W0[j]);
 	W2[j] ^= (v = W4[j]);
 	W0[j] = u ^ a0[j];
@@ -1195,36 +1195,36 @@ void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned lo
 */
 
 
-void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned long *b,
-              long n, unsigned long *stk)
+void gf2x_mul_tc3w (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+              mp_size_t n, mp_limb_t *stk)
 
 {
-  long k = (n + 2) / 3; 		// size of a0, a1, b0, b1
-  long r = n - 2*k;			// size of a2, b2
-  long d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
-  long kd = k - d;
-  long k2 = 2*(k+2);			// Size of 4 temporary arrays
+  mp_size_t k = (n + 2) / 3; 		// size of a0, a1, b0, b1
+  mp_size_t r = n - 2*k;			// size of a2, b2
+  mp_size_t d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
+  mp_size_t kd = k - d;
+  mp_size_t k2 = 2*(k+2);			// Size of 4 temporary arrays
 
   /* k = ceil(n/3), kd = floor(n/3) */
 
-  const unsigned long *a0 = a;		// Aliases for three parts of a
-  const unsigned long *a1 = a + k;
-  const unsigned long *a2 = a + 2*k;
-  const unsigned long *b0 = b;		// Ditto for b
-  const unsigned long *b1 = b + k;
-  const unsigned long *b2 = b + 2*k;
+  const mp_limb_t *a0 = a;		// Aliases for three parts of a
+  const mp_limb_t *a1 = a + k;
+  const mp_limb_t *a2 = a + 2*k;
+  const mp_limb_t *b0 = b;		// Ditto for b
+  const mp_limb_t *b1 = b + k;
+  const mp_limb_t *b2 = b + 2*k;
 
-  unsigned long *W0 = c;			// Overlap W0 (size 2*k) with c
-  unsigned long *W1 = stk;
-  unsigned long *W2 = c + 2*k;		// Overlap W2 with c + 2*k ...
-  unsigned long *W3 = W1 + k2;
-  unsigned long *W4 = W3 + k2;		// But not W4 as W2 too large
-  unsigned long *W5 = W4 + k2;		// W5 is synonymous with W3 in
+  mp_limb_t *W0 = c;			// Overlap W0 (size 2*k) with c
+  mp_limb_t *W1 = stk;
+  mp_limb_t *W2 = c + 2*k;		// Overlap W2 with c + 2*k ...
+  mp_limb_t *W3 = W1 + k2;
+  mp_limb_t *W4 = W3 + k2;		// But not W4 as W2 too large
+  mp_limb_t *W5 = W4 + k2;		// W5 is synonymous with W3 in
                                         // Bodrato's mul-tc3.c
   stk += 4*k2;	  			// 4 temporaries of size k2
 
-  long j;
-  unsigned long s;
+  mp_size_t j;
+  mp_limb_t s;
 
 // In the comments y = x**w where w = wordlength = NTL_BITS_PER_LONG
 // y can be thought of as a w-bit shift operator.
@@ -1292,7 +1292,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 
   for (j = 0; j < k; j++)			// First k iterations
     {
-    unsigned long u, v;
+    mp_limb_t u, v;
     W5[j] ^= (u = W0[j]);
     W2[j] ^= (v = W4[j]);
     W0[j]  = u ^ a0[j];
@@ -1379,7 +1379,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // W1 += W0 == c1 + c2 + c3 + c4
 // W3 += W1 == c3*y*(1+y)
 
-  for (long j = 0; j < 2*k; j++)
+  for (mp_size_t j = 0; j < 2*k; j++)
     {
     s = W0[j] ^ W1[j];
     W1[j] = s;					// Size(W0) = Size(W1) = 2*k
@@ -1436,12 +1436,12 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   for (; j < 2*r; j++)				// Copy rest of W4
     c[j+4*k] = W4[j];    			// Here c was undefined
 
-  for (long j = 0; j < 2*kd + 4; j++)
+  for (mp_size_t j = 0; j < 2*kd + 4; j++)
     c[j+k]   ^= W1[j];
 
 // ASSERT (2*kd + 2 + 3*k <= 2*n);		// True if n >= 8 so need
 						// GF2X_MUL_TOOMW_THRESHOLD >= 8
-  for (long j = 0; j < 2*kd + 2; j++)
+  for (mp_size_t j = 0; j < 2*kd + 2; j++)
     c[j+3*k] ^= W3[j];
 
 }
@@ -1455,7 +1455,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
  */
 static void
 gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
-                        long n, __m128i *stk)
+                        mp_size_t n, __m128i *stk)
 
 {
   assert ((((uintptr_t) c) % 16) == 0);
@@ -1463,11 +1463,11 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   assert ((((uintptr_t) b) % 16) == 0);
   assert ((((uintptr_t) stk) % 16) == 0);
 
-  long k = (n + 2) / 3; 		// size of a0, a1, b0, b1
-  long r = n - 2*k;			// size of a2, b2
-  long d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
-  long kd = k - d;
-  long k2 = 2*(k+2);			// Size of 4 temporary arrays
+  mp_size_t k = (n + 2) / 3; 		// size of a0, a1, b0, b1
+  mp_size_t r = n - 2*k;			// size of a2, b2
+  mp_size_t d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
+  mp_size_t kd = k - d;
+  mp_size_t k2 = 2*(k+2);			// Size of 4 temporary arrays
 
   const __m128i *a0 = a;		// Aliases for three parts of a
   const __m128i *a1 = a + k;
@@ -1485,7 +1485,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   					// Bodrato's mul-tc3.c
   stk += 4*k2;	  			// 4 temporaries of size k2
 
-  long j;
+  mp_size_t j;
   __m128i s;
 
   // W0[0] = W4[0] = 0;
@@ -1517,8 +1517,8 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   W0[k+1] = (k-1 < r) ? a2[k-1] : zero;
   W4[k+1] = (k-1 < r) ? b2[k-1] : zero;
 
-  gf2x_mul_toom ((unsigned long*) W1, (unsigned long*) W2,
-                 (unsigned long*) W5, 2 * k, (unsigned long*) stk);
+  gf2x_mul_toom ((mp_limb_t*) W1, (mp_limb_t*) W2,
+                 (mp_limb_t*) W5, 2 * k, (mp_limb_t*) stk);
 
   for (j = 0; j < k; j++)			// First k iterations
     {
@@ -1534,17 +1534,17 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
       W2[j] = W4[j];				// Size(W2) := kd+2
     }
 
-  gf2x_mul_toom ((unsigned long*) W3, (unsigned long*) W2,
-          (unsigned long*) W5, 2 * (kd + 2), (unsigned long*) stk);
+  gf2x_mul_toom ((mp_limb_t*) W3, (mp_limb_t*) W2,
+          (mp_limb_t*) W5, 2 * (kd + 2), (mp_limb_t*) stk);
 
-  gf2x_mul_toom ((unsigned long*) W2, (unsigned long*) W0,
-          (unsigned long*) W4, 2 * (kd + 2), (unsigned long*) stk);
+  gf2x_mul_toom ((mp_limb_t*) W2, (mp_limb_t*) W0,
+          (mp_limb_t*) W4, 2 * (kd + 2), (mp_limb_t*) stk);
 
-  gf2x_mul_toom ((unsigned long*) W0, (unsigned long*) a0,
-          (unsigned long*) b0, 2 * k, (unsigned long*) stk);
+  gf2x_mul_toom ((mp_limb_t*) W0, (mp_limb_t*) a0,
+          (mp_limb_t*) b0, 2 * k, (mp_limb_t*) stk);
 
-  gf2x_mul_toom ((unsigned long*) W4, (unsigned long*) a2,
-          (unsigned long*) b2, 2 * r, (unsigned long*) stk);
+  gf2x_mul_toom ((mp_limb_t*) W4, (mp_limb_t*) a2,
+          (mp_limb_t*) b2, 2 * r, (mp_limb_t*) stk);
 
   for (j = 0; j < 2*k; j++)
     {						// First 2*k iterations
@@ -1582,7 +1582,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     W2[j] = s;					// Size(W2) = 2*kd + 3
     }
 
-  for (long j = 0; j < 2*k; j++)
+  for (mp_size_t j = 0; j < 2*k; j++)
     {
     s = W0[j] ^ W1[j];
     W1[j] = s;					// Size(W0) = Size(W1) = 2*k
@@ -1623,19 +1623,19 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   for (; j < 2*r; j++)				// Copy rest of W4
     c[j+4*k] = W4[j];    			// Here c was undefined
 
-  for (long j = 0; j < 2*kd + 4; j++)
+  for (mp_size_t j = 0; j < 2*kd + 4; j++)
     c[j+k] ^= W1[j];
 
-  for (long j = 0; j < 2*kd + 2; j++)
+  for (mp_size_t j = 0; j < 2*kd + 2; j++)
     c[j+3*k] ^= W3[j];
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
 void
-gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
-               const unsigned long *b, long n, unsigned long *stk)
+gf2x_mul_tc3x (mp_limb_t *c, const mp_limb_t *a,
+               const mp_limb_t *b, mp_size_t n, mp_limb_t *stk)
 {
-  unsigned long *cc, *aa, *bb;
+  mp_limb_t *cc, *aa, *bb;
 
   /* ensure stk is 128-bit aligned */
   if ((uintptr_t) stk % 16)
@@ -1643,52 +1643,52 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
 
   if (n & 1) /* n is odd */
     {
-      aa = alloca ((4 * n + 5) * sizeof (unsigned long));
+      aa = alloca ((4 * n + 5) * sizeof (mp_limb_t));
       if (((uintptr_t) aa) % 16)
         aa ++;
       /* now aa is 128-bit aligned */
-      memcpy (aa, a, n * sizeof(unsigned long));
+      memcpy (aa, a, n * sizeof(mp_limb_t));
       aa[n] = 0;
       bb = aa + n + 1;
-      memcpy (bb, b, n * sizeof(unsigned long));
+      memcpy (bb, b, n * sizeof(mp_limb_t));
       bb[n] = 0;
       cc = bb + n + 1;
       gf2x_mul_tc3x_internal ((__m128i*) cc, (__m128i*) aa,
                               (__m128i*) bb, (n + 1) >> 1, (__m128i*) stk);
-      memcpy (c, cc, 2 * n * sizeof(unsigned long));
+      memcpy (c, cc, 2 * n * sizeof(mp_limb_t));
     }
   else /* n is even */
     {
       if (((uintptr_t) a % 16) == 0)
-        aa = (unsigned long*) a;
+        aa = (mp_limb_t*) a;
       else
         {
-          aa = alloca ((n + 1) * sizeof (unsigned long));
+          aa = alloca ((n + 1) * sizeof (mp_limb_t));
           if (((uintptr_t) aa) % 16)
             aa ++;
-          memcpy (aa, a, n * sizeof(unsigned long));
+          memcpy (aa, a, n * sizeof(mp_limb_t));
         }
       if (((uintptr_t) b % 16) == 0)
-        bb = (unsigned long*) b;
+        bb = (mp_limb_t*) b;
       else
         {
-          bb = alloca ((n + 1) * sizeof (unsigned long));
+          bb = alloca ((n + 1) * sizeof (mp_limb_t));
           if ((uintptr_t) bb % 16)
             bb ++;
-          memcpy (bb, b, n * sizeof(unsigned long));
+          memcpy (bb, b, n * sizeof(mp_limb_t));
         }
       if (((uintptr_t) c % 16) == 0)
         cc = c;
       else
         {
-          cc = alloca ((2 * n + 1) * sizeof (unsigned long));
+          cc = alloca ((2 * n + 1) * sizeof (mp_limb_t));
           if ((uintptr_t) cc % 16)
             cc ++;
         }
       gf2x_mul_tc3x_internal ((__m128i*) cc, (__m128i*) aa,
                               (__m128i*) bb, n >> 1, (__m128i*) stk);
       if (cc != c)
-        memcpy (c, cc, 2 * n * sizeof(unsigned long));
+        memcpy (c, cc, 2 * n * sizeof(mp_limb_t));
     }
 }
 #endif /* HAVE_KARAX */
@@ -1713,13 +1713,13 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
 
 /* c <- x * a + x^2 * b, return carry out */
 static
-unsigned long AddLsh1Lsh2(unsigned long * c, const unsigned long * a, const unsigned long * b, long n)
+mp_limb_t AddLsh1Lsh2(mp_limb_t * c, const mp_limb_t * a, const mp_limb_t * b, mp_size_t n)
 {
-    unsigned long cy = 0UL, t;
-    long i;
+    mp_limb_t cy = 0UL, t;
+    mp_size_t i;
     for (i = 0; i < n; i++) {
 	t = (a[i] << 1) ^ ((b[i] << 2) | cy);
-	cy = (a[i] >> (GF2X_WORDSIZE - 1)) ^ (b[i] >> (GF2X_WORDSIZE - 2));
+	cy = (a[i] >> (GMP_LIMB_BITS - 1)) ^ (b[i] >> (GMP_LIMB_BITS - 2));
 	c[i] = t;
     }
     return cy;
@@ -1727,13 +1727,13 @@ unsigned long AddLsh1Lsh2(unsigned long * c, const unsigned long * a, const unsi
 
 /* c <- a + x^2 * b, return carry out */
 static
-unsigned long AddLsh2(unsigned long * c, const unsigned long * a, const unsigned long * b, long n)
+mp_limb_t AddLsh2(mp_limb_t * c, const mp_limb_t * a, const mp_limb_t * b, mp_size_t n)
 {
-    unsigned long cy = 0UL, t;
-    long i;
+    mp_limb_t cy = 0UL, t;
+    mp_size_t i;
     for (i = 0; i < n; i++) {
 	t = a[i] ^ ((b[i] << 2) | cy);
-	cy = b[i] >> (GF2X_WORDSIZE - 2);
+	cy = b[i] >> (GMP_LIMB_BITS - 2);
 	c[i] = t;
     }
     return cy;
@@ -1741,60 +1741,60 @@ unsigned long AddLsh2(unsigned long * c, const unsigned long * a, const unsigned
 
 /* c <- a + x^6 * b, return carry out */
 static
-unsigned long AddLsh6(unsigned long * c, const unsigned long * a, const unsigned long * b, long n)
+mp_limb_t AddLsh6(mp_limb_t * c, const mp_limb_t * a, const mp_limb_t * b, mp_size_t n)
 {
-    unsigned long cy = 0UL, t;
+    mp_limb_t cy = 0UL, t;
 
-    long i;
+    mp_size_t i;
 
     for (i = 0; i < n; i++) {
 	t = a[i] ^ ((b[i] << 6) | cy);
-	cy = b[i] >> (GF2X_WORDSIZE - 6);
+	cy = b[i] >> (GMP_LIMB_BITS - 6);
 	c[i] = t;
     }
     return cy;
 }
 
-/* let c = q*(x+x^4) + X^n*r with X = x^GF2X_WORDSIZE and deg(r) < 1
+/* let c = q*(x+x^4) + X^n*r with X = x^GMP_LIMB_BITS and deg(r) < 1
    then c <- q, returns r.
 */
-static unsigned long DivExactD1(unsigned long * c, long n)
+static mp_limb_t DivExactD1(mp_limb_t * c, mp_size_t n)
 {
-    unsigned long t = 0;
-    long i;
+    mp_limb_t t = 0;
+    mp_size_t i;
 
     for (i = 0; i < n; i++) {
 	t ^= (c[i] >> 1) | ((i + 1 < n)
-			    ? (c[i + 1] << (GF2X_WORDSIZE - 1)) : 0);
+			    ? (c[i + 1] << (GMP_LIMB_BITS - 1)) : 0);
 	t ^= t << 3 ^ t << 6;
 	t ^= t << 9 ^ t << 18;
 	t ^= t << 27
-#if (GF2X_WORDSIZE == 64)
+#if (GMP_LIMB_BITS == 64)
 	    ^ t << 54
-#elif (GF2X_WORDSIZE != 32)
-#error "GF2X_WORDSIZE should be 32 or 64"
+#elif (GMP_LIMB_BITS != 32)
+#error "GMP_LIMB_BITS should be 32 or 64"
 #endif
 	    ;
 	c[i] = t;
-	t >>= (GF2X_WORDSIZE - 3);
+	t >>= (GMP_LIMB_BITS - 3);
     }
     return t;
 }
 
-/* let c = q*(x^2+x^4) + X^n*r with X = x^GF2X_WORDSIZE and deg(r) < 1
+/* let c = q*(x^2+x^4) + X^n*r with X = x^GMP_LIMB_BITS and deg(r) < 1
    then c <- q, returns r.
 */
-static unsigned long DivExactD2(unsigned long * c, long n)
+static mp_limb_t DivExactD2(mp_limb_t * c, mp_size_t n)
 {
     /* c <- c/x^2 */
-    unsigned long cy = 0, t;
+    mp_limb_t cy = 0, t;
 
-    long i;
+    mp_size_t i;
 
     for (i = n - 1; i >= 0; i--) {
-	t = (c[i] >> 2) | (cy << (GF2X_WORDSIZE - 2));
+	t = (c[i] >> 2) | (cy << (GMP_LIMB_BITS - 2));
 	cy = c[i];		/* no need to mask the low 2 bits, since they will disappear
-				   with the next cy << (GF2X_WORDSIZE - 2) */
+				   with the next cy << (GMP_LIMB_BITS - 2) */
 	c[i] = t;
     }
     return DivOnePlusX2(c, n);
@@ -1803,36 +1803,36 @@ static unsigned long DivExactD2(unsigned long * c, long n)
 #if 0
 /* Same as DivExactD2, but with one pass only. However, does not seem to give
    a significant speedup, thus disabled for now. */
-static unsigned long DivExactD2a(unsigned long * c, long n)
+static mp_limb_t DivExactD2a(mp_limb_t * c, mp_size_t n)
 {
-    unsigned long t, ci;
+    mp_limb_t t, ci;
 
     t = c[0];
     t ^= t << 2;
     t ^= t << 4;
     t ^= t << 8;
     t ^= t << 16;
-#if (GF2X_WORDSIZE == 64)
+#if (GMP_LIMB_BITS == 64)
     t ^= t << 32;
-#elif (GF2X_WORDSIZE != 32)
-#error "GF2X_WORDSIZE should be 32 or 64"
+#elif (GMP_LIMB_BITS != 32)
+#error "GMP_LIMB_BITS should be 32 or 64"
 #endif
     ci = t;
-    t >>= (GF2X_WORDSIZE - 2);
-    for (long i = 1; i < n; i++) {
+    t >>= (GMP_LIMB_BITS - 2);
+    for (mp_size_t i = 1; i < n; i++) {
 	t ^= c[i];
 	t ^= t << 2;
 	t ^= t << 4;
 	t ^= t << 8;
 	t ^= t << 16;
-#if (GF2X_WORDSIZE == 64)
+#if (GMP_LIMB_BITS == 64)
 	t ^= t << 32;
 #endif
 	/* now t is the result of the division of c[i] by (1+x^2), and
-	   t >> (GF2X_WORDSIZE - 2) the corresponding carry */
-	c[i - 1] = (ci >> 2) | (t << (GF2X_WORDSIZE - 2));
+	   t >> (GMP_LIMB_BITS - 2) the corresponding carry */
+	c[i - 1] = (ci >> 2) | (t << (GMP_LIMB_BITS - 2));
 	ci = t;
-	t >>= (GF2X_WORDSIZE - 2);
+	t >>= (GMP_LIMB_BITS - 2);
     }
     c[n - 1] = ci >> 2;
     return t;
@@ -1894,20 +1894,20 @@ Memory Usage: stk must have space for sp(n), where
 sp(n) = 6k+2 + sp(k+1) with k = ceil(n/4).
 */
 
-void gf2x_mul_tc4(unsigned long * c, const unsigned long * a, const unsigned long * b,
-	      long n, unsigned long * stk)
+void gf2x_mul_tc4(mp_limb_t * c, const mp_limb_t * a, const mp_limb_t * b,
+	      mp_size_t n, mp_limb_t * stk)
 {
-    long k = (n + 3) / 4;	/* ceil(n/4) */
-    long r = n - 3 * k;
-    unsigned long cy, cy1, cy2, cy3, cy4;
-    unsigned long *W0 = c;
-    unsigned long *W1 = stk;
-    unsigned long *W2 = c + 2 * k;
-    unsigned long *W3 = stk + 2 * k;
-    unsigned long *W4 = c + 4 * k;
-    unsigned long *W5 = stk + 4 * k;
-    unsigned long *W6 = c + 6 * k;
-    unsigned long *newstk = stk + 6 * k + 2;
+    mp_size_t k = (n + 3) / 4;	/* ceil(n/4) */
+    mp_size_t r = n - 3 * k;
+    mp_limb_t cy, cy1, cy2, cy3, cy4;
+    mp_limb_t *W0 = c;
+    mp_limb_t *W1 = stk;
+    mp_limb_t *W2 = c + 2 * k;
+    mp_limb_t *W3 = stk + 2 * k;
+    mp_limb_t *W4 = c + 4 * k;
+    mp_limb_t *W5 = stk + 4 * k;
+    mp_limb_t *W6 = c + 6 * k;
+    mp_limb_t *newstk = stk + 6 * k + 2;
 
 /* \\Evaluation phase: 13*2 add, 7*2 shift, 2Smul; 7 mul (n) */
 

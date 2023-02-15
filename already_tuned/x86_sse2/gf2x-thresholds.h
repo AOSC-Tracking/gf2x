@@ -34,8 +34,6 @@
 #define GF2X_TOOM_TUNING_INFO		"lt-tunetoom -s 1.05 2048 2048 run on crumble.loria.fr on Tue Sep 14 12:57:40 2010"
 #define GF2X_FFT_TUNING_INFO		"lt-tunefft -s 1.02 2000000 run on crumble.loria.fr on Tue Sep 14 14:11:13 2010 ; based on lt-tunetoom -s 1.05 2048 2048 run on crumble.loria.fr on Tue Sep 14 12:57:40 2010"
 
-#define GF2X_WORDSIZE   32
-
 /* Notes on crumble.loria.fr:
  *
  * Intel(R) Pentium(R) 4 CPU 3.20GHz

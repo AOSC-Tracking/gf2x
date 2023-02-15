@@ -50,14 +50,14 @@
 #define NMASK   ((N)-1)
 
 #if @@SIZE@@ == 1
-extern void gf2x_mul@@SIZE@@(unsigned long *c, unsigned long a, unsigned long b);
+extern void gf2x_mul@@SIZE@@(mp_limb_t *c, mp_limb_t a, mp_limb_t b);
 #else
-extern void gf2x_mul@@SIZE@@(unsigned long *c, const unsigned long *a, const unsigned long *b);
+extern void gf2x_mul@@SIZE@@(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b);
 #endif
 
 int main(int argc, char *argv[])
 {
-    unsigned long i, *c0, *c, *a, *b;
+    mp_limb_t i, *c0, *c, *a, *b;
     uint64_t st;
     char *benchtime;
     uint64_t btime = 1000000;
@@ -76,14 +76,14 @@ int main(int argc, char *argv[])
         }
     }
 
-    a = (unsigned long *) malloc((N + @@SIZE@@) * sizeof(unsigned long));
-    b = (unsigned long *) malloc((N + @@SIZE@@) * sizeof(unsigned long));
-    c = (unsigned long *) malloc(2 * @@SIZE@@ * sizeof(unsigned long));
-    c0 = (unsigned long *) malloc(2 * @@SIZE@@ * sizeof(unsigned long));
+    a = (mp_limb_t *) malloc((N + @@SIZE@@) * sizeof(mp_limb_t));
+    b = (mp_limb_t *) malloc((N + @@SIZE@@) * sizeof(mp_limb_t));
+    c = (mp_limb_t *) malloc(2 * @@SIZE@@ * sizeof(mp_limb_t));
+    c0 = (mp_limb_t *) malloc(2 * @@SIZE@@ * sizeof(mp_limb_t));
 
     for (i = 0; i < N + @@SIZE@@; i++) {
-        a[i] = (unsigned long) rand();
-        b[i] = (unsigned long) rand();
+        a[i] = (mp_limb_t) rand();
+        b[i] = (mp_limb_t) rand();
     }
 
     st = 0;
@@ -97,9 +97,9 @@ int main(int argc, char *argv[])
         gf2x_mul@@SIZE@@ (c, a + (i & NMASK), b + (i & NMASK));
 #endif
         st += microseconds();
-        if (memcmp(c, c0, 2 * @@SIZE@@ * sizeof(unsigned long)) != 0)
+        if (memcmp(c, c0, 2 * @@SIZE@@ * sizeof(mp_limb_t)) != 0)
           {
-            unsigned long i;
+            mp_limb_t i;
 
             fprintf (stderr, "Error, computed test values do not match\n");
             fprintf (stderr, "a=");

@@ -35,33 +35,33 @@
 #define FUNCTION_NAME(X) PAD(gf2x_mul, X)
 
 
-unsigned long bbb[TESTING_SIZE];
-unsigned long aaa[TESTING_SIZE];
-unsigned long ccc[2*TESTING_SIZE];
-unsigned long rrr[2*TESTING_SIZE];
+mp_limb_t bbb[TESTING_SIZE];
+mp_limb_t aaa[TESTING_SIZE];
+mp_limb_t ccc[2*TESTING_SIZE];
+mp_limb_t rrr[2*TESTING_SIZE];
 
 int main()
 {
     int errors=0;
-    for(int i = 0 ; i < TESTING_SIZE * GF2X_WORDSIZE ; i++) {
-        memset(aaa, 0, TESTING_SIZE*sizeof(unsigned long));
-        aaa[i / GF2X_WORDSIZE] = 1UL << (i % GF2X_WORDSIZE);
-        for(int j = 0 ; j < TESTING_SIZE * GF2X_WORDSIZE ; j++) {
-            memset(bbb, 0, TESTING_SIZE*sizeof(unsigned long));
-            bbb[j / GF2X_WORDSIZE] = 1UL << (j % GF2X_WORDSIZE);
-            memset(ccc, 0, 2*TESTING_SIZE*sizeof(unsigned long));
-            memset(rrr, 0, 2*TESTING_SIZE*sizeof(unsigned long));
+    for(int i = 0 ; i < TESTING_SIZE * GMP_LIMB_BITS ; i++) {
+        memset(aaa, 0, TESTING_SIZE*sizeof(mp_limb_t));
+        aaa[i / GMP_LIMB_BITS] = 1UL << (i % GMP_LIMB_BITS);
+        for(int j = 0 ; j < TESTING_SIZE * GMP_LIMB_BITS ; j++) {
+            memset(bbb, 0, TESTING_SIZE*sizeof(mp_limb_t));
+            bbb[j / GMP_LIMB_BITS] = 1UL << (j % GMP_LIMB_BITS);
+            memset(ccc, 0, 2*TESTING_SIZE*sizeof(mp_limb_t));
+            memset(rrr, 0, 2*TESTING_SIZE*sizeof(mp_limb_t));
 #if TESTING_SIZE > 1
             FUNCTION_NAME(TESTING_SIZE)(ccc, aaa, bbb);
 #else
             FUNCTION_NAME(TESTING_SIZE)(ccc, aaa[0], bbb[0]);
 #endif
             gf2x_mul(rrr, aaa, TESTING_SIZE, bbb, TESTING_SIZE);
-            if (memcmp(ccc, rrr, 2*TESTING_SIZE*sizeof(unsigned long)) != 0) {
+            if (memcmp(ccc, rrr, 2*TESTING_SIZE*sizeof(mp_limb_t)) != 0) {
                 fprintf(stderr, "Error t^%d * t^%d\n", i, j);
                 for(int i = 0 ; i < 2*TESTING_SIZE ; i++) {
                     if (rrr[i] != ccc[i]) {
-                    fprintf(stderr, GF2X_WORDSIZE == 64 ?
+                    fprintf(stderr, GMP_LIMB_BITS == 64 ?
                             "[%02d] %016lx %016lx %016lx\n"
                             :
                             "[%02d] %08lx %08lx %08lx\n"

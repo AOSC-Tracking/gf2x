@@ -33,8 +33,6 @@
 #define GF2X_TOOM_TUNING_INFO		"lt-tunetoom -s 1.05 2048 2048 run on tiramisu.loria.fr on Tue Sep 14 09:31:28 2010"
 #define GF2X_FFT_TUNING_INFO		"lt-tunefft -s 1.02 8000000 run on tiramisu.loria.fr on Tue Sep 14 09:38:49 2010 ; based on lt-tunetoom -s 1.05 2048 2048 run on tiramisu.loria.fr on Tue Sep 14 09:31:28 2010"
 
-#define GF2X_WORDSIZE   64
-
 /* Notes on tiramisu.loria.fr:
  *
  * Intel(R) Core(TM)2 Quad CPU    Q6600  @ 2.40GHz

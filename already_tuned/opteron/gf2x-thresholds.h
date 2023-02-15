@@ -33,8 +33,6 @@
 #define GF2X_TOOM_TUNING_INFO		"lt-tunetoom -s 1.05 2048 2048 run on achille.loria.fr on Wed Mar 25 20:06:09 2009"
 #define GF2X_FFT_TUNING_INFO		"lt-tunefft -s 1.02 8000000 run on achille.loria.fr on Wed Mar 25 20:15:19 2009 ; based on lt-tunetoom -s 1.05 2048 2048 run on achille.loria.fr on Wed Mar 25 20:06:09 2009"
 
-#define GF2X_WORDSIZE   64
-
 /* Notes on achille.loria.fr:
  *
  * AMD Opteron(tm) Processor 250 @ 2.4 GHz
