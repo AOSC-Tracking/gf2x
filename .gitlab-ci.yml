@@ -120,7 +120,7 @@ checks with gcc and architecture westmere:
   script:
     - ci/ci/40-testsuite.sh
 
-documentation on alpine system:
+documentation on alpine system with clang:
   <<: *common-template
   stage: early
   image: alpine:latest
