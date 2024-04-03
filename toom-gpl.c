@@ -381,8 +381,8 @@ quit;
 
 /*
   c must have space for 2n words.
-  stk must have space for max( KarMem(n), 5k+2 + ToomMem(k+1))
-  where k = ceil(n/3).
+  stk must have space for max( KarMem(n), 4k+2 + ToomMem(k+1))
+  where k = ceil(n/3). 3(n+2) should be enough.
  */
 
 void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
@@ -396,6 +396,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     unsigned long *W2 = c + 2 * k;
     unsigned long *W3 = stk + 2 * k;
     unsigned long *W4 = c + 4 * k;
+    unsigned long *tmp = stk + 4 * k + 2;
 
     assert(c != a);
     assert(c != b);
@@ -457,28 +458,28 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 
 /* W3 = W2 * W3                \\ C(y+1) */
 /* W2 = W0 * W4                \\ C(y) */
-    gf2x_mul_toom(W3, W2 + 2, c + k + 1, k + 1, stk + 5 * k + 2);	/* W3 : 2*k+1 */
+    gf2x_mul_toom(W3, W2 + 2, c + k + 1, k + 1, tmp);	/* W3 : 2*k+1 */
 
     /* {c, k+1}: a0+x*a1+x^2*a2, {c+k+1, k+1}: a0+(1+x)*a1+(1+x^2)*a2,
        {c+2k+2,k+1}: b0+(1+x)*b1+(1+x^2)*b2,
        {c+4k, k+1}: b0+x*b1+x^2*b2, {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
 
-    gf2x_mul_toom(W2, W0, W4 + 2, k + 1, stk + 4 * k + 3);
+    gf2x_mul_toom(W2, W0, W4 + 2, k + 1, tmp);
 
     cy = W4[0];			/* contains at most 3 bits */
-    ASSERT(cy <= 7);
+    ASSERT_DBG(cy <= 7);
 
     /* {c, k+1}: a0+x*a1+x^2*a2, {c+2k, 2k+2}: C(x),
        {c+4k, k+1}: b0+x*b1+x^2*b2, {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
 
 /* W4 = a2 * b2                \\ C(\infty) */
 /* W0 = a0 * b0                \\ C(0) */
-    gf2x_mul_toom(W0, a, b, k, stk + 4 * k + 3);	/* W0 : 2*k */
+    gf2x_mul_toom(W0, a, b, k, tmp);	/* W0 : 2*k */
 
     /* {c, 2k}: C(0), {c+2k, 2k+2}: C(x),
        {c+4k, k+1}: b0+x*b1+x^2*b2, {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
 
-    gf2x_mul_toom(W4, a + 2 * k, b + 2 * k, r, stk + 4 * k + 3);	/* W4 : 2*r */
+    gf2x_mul_toom(W4, a + 2 * k, b + 2 * k, r, tmp);	/* W4 : 2*r */
 
     /* {c, 2k}: C(0), {c+2k, 2k}+cy: C(x),
        {c+4k, 2r}: C(Inf), {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
@@ -491,7 +492,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     W3[2 * k] ^= cy;
     /* now W3 has at most 2k words + 1 bit, which can be non-zero only
        if r = k one most significant bit from a2 and b2 is set. */
-    ASSERT(W3[2 * k] <= 1);
+    ASSERT_DBG(W3[2 * k] <= 1);
 
     /* {c, 2k}: C(0), {c+2k, 2k}+cy: C(x),
        {c+4k, 2r}: C(Inf), {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x)+C(x) */
@@ -533,7 +534,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 /* C == W4*x^4+ W3*x^3+ W2*x^2+ W1*x + W0 \\ check */
 
     /* assume 5*k <= 2*n = 4*k + 2*r, i.e., k <= 2*r, which is true for n >= 8 */
-    ASSERT(k <= 2 * r);
+    ASSERT_DBG(k <= 2 * r); // We already tested (k + 3 <= 2 * r)
 }
 
 /*
@@ -669,7 +670,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 // W0 = a3*y^3 + a2*y^2 + a1*y == A(y) - a0     // Size(W0) := k+3-d (at most)
 
-    W0[0] = 0;
+    /* W0[0] = 0; */
     W0[1] = a1[0];
     W0[2] = a2[0] ^ a1[1];
 
@@ -691,8 +692,9 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     for (j = k; j < rb + 3; j++)	// rb == k-d so rb+3 == k+3-d
 	W5[j] = 0;
 
-    W5[0] ^= W0[0];
-    W0[0] ^= a0[0];
+    /* W5[0] ^= W0[0]; */
+    /* W0[0] ^= a0[0]; */
+    W0[0] = a0[0];
 
     t = 0;
     for (j = 1; j < ra; j++)	// Usual case, ra-1 iterations
@@ -815,14 +817,14 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 // W1 += W0 == c1 + c2 + c3 + c4
 // W3 += W1 == c3*y*(1+y)
 
-    for (j = 0; j < 2 * k; j++) {
+    for (long j = 0; j < 2 * k; j++) {
 	unsigned long s;
 	s = W0[j] ^ W1[j];
 	W1[j] = s;		// Size(W0) = Size(W1) = 2*k
 	W3[j] ^= s;		// Size(W3) = 2*rb + 4 > 2*k
     }
 
-    ASSERT(W3[0] == 0);		// Next division exact
+    ASSERT_DBG(W3[0] == 0);		// Next division exact
 
 // W3 = W3/(y + y^2) == c3
 
@@ -831,7 +833,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	W3[j] = s;
     }
 // W3[j] = 0;
-    ASSERT(s == 0);		// Division exact
+    ASSERT_DBG(s == 0);		// Division exact
     // Size(W3) := 2*rb + 2
 
 // W1 += W2 + W4 == c1                          // Size(W4) == 2*rb
