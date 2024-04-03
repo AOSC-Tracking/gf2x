@@ -120,6 +120,15 @@ checks with gcc and architecture westmere:
   script:
     - ci/ci/40-testsuite.sh
 
+documentation on alpine system:
+  <<: *common-template
+  stage: early
+  image: alpine:latest
+  before_script:
+    - ci/ci/00-prepare-docker.sh
+  script:
+    - ci/ci/40-testsuite.sh
+
 checks on alpine system with gcc:
   <<: *common-template
   stage: early
