@@ -33,7 +33,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -45,8 +45,9 @@
  * as to remove the false dependency on pclmul, that would be nice.
  */
 static inline __m128i
-GF2X_FUNC(mul4cl1_mul1) (unsigned long a, unsigned long b)
+GF2X_FUNC(mul4cl1_mul1) (mp_limb_t a, mp_limb_t b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     __m128i aa = _gf2x_mm_setr_epi64(a, 0);
     __m128i bb = _gf2x_mm_setr_epi64(b, 0);
     return _mm_clmulepi64_si128(aa, bb, 0);
@@ -62,12 +63,13 @@ GF2X_FUNC(mul4cl1_mul1) (unsigned long a, unsigned long b)
 
 
 GF2X_STORAGE_CLASS_mul4
-void gf2x_mul4 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul4 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
+  gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
   // <http://eprint.iacr.org/2011/540>
   __m128i m0, m1, m2, m3, m4, m5, m6, m7, m8, t0, t1;
-  unsigned long aa4, aa5, aa6, aa7, aa8;
-  unsigned long bb4, bb5, bb6, bb7, bb8;
+  mp_limb_t aa4, aa5, aa6, aa7, aa8;
+  mp_limb_t bb4, bb5, bb6, bb7, bb8;
 
   aa4 = a[0] ^ a[1]; bb4 = b[0] ^ b[1];
   aa5 = a[2] ^ a[3]; bb5 = b[2] ^ b[3];

@@ -1,4 +1,11 @@
 
+[![pipeline status](https://gitlab.inria.fr/gf2x/gf2x/badges/master/pipeline.svg)](https://gitlab.inria.fr/gf2x/gf2x/-/pipelines?ref=master)
+
+The main page of the `gf2x` source code is at [https://gitlab.inria.fr/gf2x/gf2x](https://gitlab.inria.fr/gf2x/gf2x).
+If you're accessing the gf2x source from a different link, it may be
+an outdated fork.
+
+
 The `gf2x` software library
 ===========================
 
@@ -35,17 +42,11 @@ want to use `PKG_CONFIG_PATH` to have the autotools stuff there find
 `gf2x` properly).
 
 
-WARNING: The text below is somewhat outdated, and was originally written
-for `gf2x-1.0` at best, and was marginally updated since. It is still
-"reasonably accurate", but must be followed with caution.
-
 Summary:
 ========
 
 This README covers:
 
- - Package contents
- - Caution for gcc users
  - Instructions to install the package
  - Caution regarding installation
  - Hooking `gf2x` into ntl
@@ -57,69 +58,6 @@ Package contents:
 =================
 
 It contains the following files:
-
-Miscellaneous doc files:
-- [`README`](README)
-- [`BUGS`](BUGS)
-- [`src/TODO`](src/TODO)
-- [`src/README`](src/README)
-- [`already_tuned/tuned/README`](already_tuned/tuned/README)
-- [`AUTHORS`](AUTHORS)
-- [`ChangeLog`](ChangeLog)
-
-Actual code:
-- [`gf2x.h`](gf2x.h)            ; main api
-- [`gf2x-impl.h`](gf2x-impl.h)  ; internal api
-- [`gf2x.c`](gf2x.c)            ; top-level source for multiplication code
-- [`gf2x-small.h`](gf2x-small.h); small-sized inlined multiplication routines
-- [`toom.c`](toom.c)            ; main file for Karatsuba and Toom-Cook multiplication
-- [`toom-gpl.c`](toom-gpl.c)    ; same, for GPL-tainted distribution
-- [`fft.c`](fft.c)              ; multiplication using Fast Fourier Transform
-
-Code adapted for the selected hardware
-- [`already_tuned/`](already_tuned/)              ; pre-configured codes for selected architectures.
-- [`already_tuned/*/gf2x-thresholds.h`](already_tuned/) ; pre-tuned thresholds files
-- [`already_tuned/generic64/`](already_tuned/generic64/)    ; code that works on any 64-bit platform
-- [`already_tuned/generic64/gf2x-thresholds.h`](already_tuned/generic64/gf2x-thresholds.h) ; placeholder thresholds
-- [`already_tuned/generic32/`](already_tuned/generic32/)    ; code that works on any 32-bit platform
-- [`already_tuned/generic32/gf2x-thresholds.h`](already_tuned/generic32/gf2x-thresholds.h) ; placeholder thresholds
-- [`already_tuned/x86_64/`](already_tuned/x86_64/)       ; code that works on amd64 and intel core2
-- [`already_tuned/x86_sse2/`](already_tuned/x86_sse2/)     ; code that works on x86 platforms supporting sse2
-- [`already_tuned/generic/`](already_tuned/generic/)      ; code that works everywhere. Does _not_ include mul1
-- [`gf2x/`](gf2x/)                  ; place where symlinks to the files above go
-
-For testing:
-- [`tests/check-mul.c`](tests/check-mul.c)       ; simple check program
-- [`tests/do-check-mul.sh`](tests/do-check-mul.sh)   ; shell script driving check-mul
-
-For tuning:
-- [`lowlevel/mul*.c`](lowlevel/) ; various candidate code samples for basic routines
-- [`src/tuneup.c`](src/tuneup.c) ; tuning program for basecase multiplication
-- [`src/tunetoom.c`](src/tunetoom.c) ; tuning program for Karatsuba/Toom-Cook multiplication
-- [`src/tunefft.c`](src/tunefft.c) ; tuning program for FFT multiplication
-src/tune-lowlevel.pl
-- [`src/gen_bb_mul_code.c`](src/gen_bb_mul_code.c)   ; program to generate many alternatives for mul1
-- [`src/replace.h`](src/replace.h) ; helper code
-- [`src/replace.c`](src/replace.c) ; helper code
-- [`src/tuning-common.h`](src/tuning-common.h) ; helper code
-- [`src/tuning-common.c`](src/tuning-common.c) ; helper code
-- [`src/timing.h`](src/timing.h) ; helper code
-- [`src/timing.c`](src/timing.c) ; helper code
-- [`src/modify-thresholds.c`](src/modify-thresholds.c) ; helper code
-
-Applications that use gf2x and NTL. These applications are covered by the
-GPL.
-- [`apps/halfgcd.hpp`](apps/halfgcd.hpp) ; subquadratic gcd over GF(2)[x]
-- [`apps/halfgcd.cpp`](apps/halfgcd.cpp) ; subquadratic gcd over GF(2)[x]
-- [`apps/factor.cpp`](apps/factor.cpp)  ; finds smallest irreducible factor of trinomial over GF(2)
-- [`apps/check*.sh`](apps/)   ; some tests using factor
-
-Caution for users of old gcc versions
-=====================================
-
-gcc versions 4.3.0 and 4.3.1 have a bug which affects gf2x in a an
-unpredictable way. It is recommended to upgrade to at least 4.3.2, or
-configure with `--disable-sse2`
 
 Instructions to install the package:
 ====================================
@@ -294,18 +232,6 @@ Note that traffic on that mailing list is very small.
 It is also possible to post issues to the gitlab site, but please [read
 this
 first](https://sympa.inria.fr/sympa/arc/cado-nfs/2020-10/msg00006.html).
-
-(Very) Old versions
-===================
-
-The gzipped tar file for `gf2x` version `0.3.1` is
-[here](http://maths-people.anu.edu.au/~brent/ftp/trinom/gf2x-0.3.1.tar.gz).
-
-The gzipped tar file for `gf2x` version `0.2` is
-[here](http://maths-people.anu.edu.au/~brent/ftp/trinom/gf2x-0.2.tar.gz).
-
-The gzipped tar file for `gf2x` version `0.1` is
-[here](http://maths-people.anu.edu.au/~brent/ftp/trinom/gf2x-0.1.tar.gz).
 
 References
 ==========

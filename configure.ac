@@ -24,7 +24,7 @@
 #  Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
 #  02110-1301, USA.
 
-AC_INIT([gf2x],[1.3.99])
+AC_INIT([gf2x],[1.99.0])
 AC_SUBST([GF2X_VERSION_MAJOR],
 [regexp(AC_PACKAGE_VERSION,[\([0-9]+\)\.\([0-9]+\)\.\([0-9]+\)],[\1])])
 AC_SUBST([GF2X_VERSION_MINOR],
@@ -33,7 +33,7 @@ AC_SUBST([GF2X_VERSION_PATCHLEVEL],
 [regexp(AC_PACKAGE_VERSION,[\([0-9]+\)\.\([0-9]+\)\.\([0-9]+\)],[\3])])
 
 
-: ${CFLAGS=-g -O4}
+: ${CFLAGS=-g -O3}
 AC_CONFIG_AUX_DIR([config])
 AC_CONFIG_MACRO_DIR([config])
 m4_include([config/features.m4])
@@ -85,6 +85,8 @@ AC_ARG_ENABLE([pclmul],
               [AS_HELP_STRING([--enable-pclmul],
                               [Turn on pclmul code (default is yes)])])
 
+GF2X_OPTION_WITH_GMP
+
 AC_PROG_CC
 AC_PROG_CXX
 AC_COMPILE_WARNINGS
@@ -92,18 +94,30 @@ AC_PROG_CPP
 
 GF2X_PROG_CC_FOR_BUILD
 GF2X_PROG_EXEEXT_FOR_BUILD
+
+GF2X_CHECK_GMP_COMPILES
+
 GF2X_CHECK_VISIBILITY_HIDDEN
 GF2X_TEST_CLOCK_NOT_CONSTANT
 
 # This macro is used for tuning
 AM_PROG_CC_C_O
 
+GF2X_GET_GMP_LIMB_BITS
+
 # A fallback for generic builds. Otherwise unused.
 AC_CHECK_SIZEOF([unsigned long])
-gf2x_wordsize=`expr 8 \* $ac_cv_sizeof_unsigned_long`
+gf2x_wordsize=$gf2x_cv_gmp_limb_bits
 AC_SUBST([GF2X_WORDSIZE], [$gf2x_wordsize])
+AC_SUBST([CROSS_COMPILING], [$cross_compiling])
 
 AM_CONDITIONAL([WORDSIZE_IS_64],[test "x$gf2x_wordsize" = x64])
+
+AC_CHECK_LIB(gmp, __gmpz_init, [LIBS="-lgmp $LIBS"],
+ [AC_MSG_ERROR([libgmp not found or uses a different ABI])])
+
+GF2X_CHECK_GMP_LIMB_IS_ULONG
+GF2X_CHECK_GMP_LIMB_BITS_IS_WORDSIZE
 
 
 if test "x${enable_hardware_specific_code}" = xno ; then
@@ -214,6 +228,7 @@ case "$hwdir" in
 esac
 
 AC_MSG_NOTICE([using ABI="$ABI"])
+AC_MSG_NOTICE([      GMP_LIMB_BITS="$gf2x_cv_gmp_limb_bits"])
 AC_MSG_NOTICE([      CC="$CC"])
 AC_MSG_NOTICE([      CFLAGS="$CFLAGS"])
 AC_MSG_NOTICE([      CPPFLAGS="$CPPFLAGS"])

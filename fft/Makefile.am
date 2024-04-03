@@ -27,6 +27,10 @@
 ACLOCAL_AMFLAGS=-I config --install
 AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir)
 
+AM_TESTS_ENVIRONMENT = builddir='$(builddir)'; cross_compiling='@CROSS_COMPILING@' ; export builddir; export cross_compiling ;
+AM_TESTS_FD_REDIRECT = 9>&2
+AM_LOG_FLAGS = -m
+LOG_COMPILER= $(top_srcdir)/tests/do-test.sh
 TESTS =
 check_PROGRAMS=
 check_LTLIBRARIES=

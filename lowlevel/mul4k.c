@@ -35,18 +35,18 @@
 
 /* specialized Karatsuba */
 GF2X_STORAGE_CLASS_mul4
-void gf2x_mul4 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul4 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[2], bb[2], ab[4];
-  unsigned long lo[4], hi[4];
+  mp_limb_t aa[2], bb[2], ab[4];
+  mp_limb_t lo[4], hi[4];
   gf2x_mul2 (lo, a, b);
   gf2x_mul2 (hi, a + 2, b + 2);
   aa[0] = a[0] ^ a[2];
   aa[1] = a[1] ^ a[3];
   bb[0] = b[0] ^ b[2];
   bb[1] = b[1] ^ b[3];
-  unsigned long c24 = lo[2] ^ hi[0];
-  unsigned long c35 = lo[3] ^ hi[1];
+  mp_limb_t c24 = lo[2] ^ hi[0];
+  mp_limb_t c35 = lo[3] ^ hi[1];
   gf2x_mul2 (ab, aa, bb);
   c[0] = lo[0];
   c[1] = lo[1];

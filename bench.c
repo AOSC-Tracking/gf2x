@@ -41,9 +41,9 @@ double runtime(void)
 
 int main(int argc, char * argv[])
 {
-    unsigned long i;
-    unsigned long n0 = 1;
-    unsigned long n = 200;
+    mp_size_t i;
+    mp_size_t n0 = 1;
+    mp_size_t n = 200;
     if (argc > 1) {
         n = atoi(argv[1]);
     }
@@ -54,18 +54,18 @@ int main(int argc, char * argv[])
 
     setbuf(stdout,NULL);
 
-    unsigned long * a, * b, * c;
+    mp_limb_t * a, * b, * c;
 
-    a = malloc(n * sizeof(unsigned long));
-    b = malloc(n * sizeof(unsigned long));
-    c = malloc(2 * n * sizeof(unsigned long));
+    a = malloc(n * sizeof(mp_limb_t));
+    b = malloc(n * sizeof(mp_limb_t));
+    c = malloc(2 * n * sizeof(mp_limb_t));
 
     for(i = 0 ; i < n ; i++) {
         a[i] = rand();
         b[i] = rand();
     }
 
-    unsigned long jmax = 100000;
+    mp_size_t jmax = 100000;
 
     for(i = n0 ; i < n ; i<<=1) {
         /* warm up */
@@ -73,7 +73,7 @@ int main(int argc, char * argv[])
         gf2x_mul(c,a,i,b,i);
         gf2x_mul(c,a,i,b,i);
         double t = runtime();
-        unsigned long j;
+        mp_size_t j;
         double d;
 #if 0
         for(j = 0 ; j < jmax ; j++) {
@@ -89,7 +89,7 @@ int main(int argc, char * argv[])
             gf2x_mul(c,a,i,b,i);
         }
 #endif
-        printf("%u %e\t%u %.2f\n", i, d/j,j,d);
+        printf("%lu %e\t%lu %.2f\n", (unsigned long) i, d/j, (unsigned long) j,d);
 
     }
 

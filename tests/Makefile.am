@@ -35,9 +35,15 @@ check_PROGRAMS=check-addmul
 check_addmul_SOURCES=check-addmul.c
 check_addmul_LDADD=$(top_builddir)/libgf2x.la
 
+
+AM_TESTS_ENVIRONMENT = builddir='$(builddir)'; cross_compiling='@CROSS_COMPILING@' ; export builddir; export cross_compiling ;
+AM_TESTS_FD_REDIRECT = 9>&2
+AM_LOG_FLAGS = -m
+LOG_COMPILER= $(top_srcdir)/tests/do-test.sh
+
 SYNTHESIZED_TESTS =
 TESTS = check-addmul
-TEST_EXTENSIONS =
+# TEST_EXTENSIONS =
 
 EXTRA_DIST=test-tools.h check-and-bench-common.h
 
@@ -79,12 +85,12 @@ SYNTHESIZED_TESTS += \
         check_785672_1271244_1_842e0d19.mul
 endif
 
-TEST_EXTENSIONS += .mul
-# We'll run the *.mul tests above as:
-#       ./do-check-mul.sh -m check_10000_5437_64751d23.mul
-MUL_LOG_COMPILER = $(srcdir)/do-check-mul.sh
-AM_MUL_LOG_FLAGS = -b $(builddir) -m
-
+# TEST_EXTENSIONS += .mul
+# # We'll run the *.mul tests above as:
+# #       ./do-test.sh -m check_10000_5437_64751d23.mul
+# MUL_LOG_COMPILER = $(srcdir)/do-test.sh
+# AM_MUL_LOG_FLAGS = -m
+# 
 ############# fft interface checks
 
 general_fftcheck_sources=check.c        \
@@ -321,11 +327,11 @@ bench_ternary_CFLAGS=$(AM_CFLAGS) $(TERNARY)
 bench_ternary_LDADD=$(top_builddir)/fft/libternary.la
 
 
-TEST_EXTENSIONS += .fft
+# TEST_EXTENSIONS += .fft
 # We'll run the *.fft tests above as:
-#       ./do-check-fft.sh -m check_cantor64_100_1_00000000.fft
-FFT_LOG_COMPILER = $(srcdir)/do-check-fft.sh
-AM_FFT_LOG_FLAGS=-b $(builddir) -m
+#       ./do-test.sh -m check_cantor64_100_1_00000000.fft
+# FFT_LOG_COMPILER = $(srcdir)/do-test.sh
+# AM_FFT_LOG_FLAGS=-m
 
 
 
@@ -334,4 +340,4 @@ $(SYNTHESIZED_TESTS) : ; @touch $@
 TESTS += $(SYNTHESIZED_TESTS)
 
 
-EXTRA_DIST+=do-check-mul.sh do-check-fft.sh
+EXTRA_DIST+=do-test.sh

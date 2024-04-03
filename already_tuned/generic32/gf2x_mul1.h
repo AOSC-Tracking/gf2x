@@ -37,9 +37,9 @@
 #include "gf2x/gf2x-small.h"
 
 GF2X_STORAGE_CLASS_mul1 void
-gf2x_mul1 (unsigned long *c, unsigned long a, unsigned long b)
+gf2x_mul1 (mp_limb_t *c, mp_limb_t a, mp_limb_t b)
 {
-   unsigned long hi, lo, tmp, A[4];
+   mp_limb_t hi, lo, tmp, A[4];
 
    A[0] = 0;		A[1] = a;
    A[2] = A[1] << 1;	A[3] = A[2] ^ a;
@@ -61,25 +61,25 @@ gf2x_mul1 (unsigned long *c, unsigned long a, unsigned long b)
    lo = (lo << 4) ^ (A[(b >> 2) & 3] << 2) ^ A[b & 3];
 
    tmp = -((a >> 31) & 1);
-   tmp &= ((b & 0xeeeeeeee) >> 1);
+   tmp &= ((b & (mp_limb_t) 0xeeeeeeee) >> 1);
    hi = hi ^ tmp;
    tmp = -((a >> 30) & 1);
-   tmp &= ((b & 0xcccccccc) >> 2);
+   tmp &= ((b & (mp_limb_t) 0xcccccccc) >> 2);
    hi = hi ^ tmp;
    tmp = -((a >> 29) & 1);
-   tmp &= ((b & 0x88888888) >> 3);
+   tmp &= ((b & (mp_limb_t) 0x88888888) >> 3);
    hi = hi ^ tmp;
 
    c[0] = lo;
    c[1] = hi;
 }
 
-GF2X_STORAGE_CLASS_mul_1_n unsigned long
-gf2x_mul_1_n (unsigned long *cp, const unsigned long *bp, long sb, unsigned long a)
+GF2X_STORAGE_CLASS_mul_1_n mp_limb_t
+gf2x_mul_1_n (mp_limb_t *cp, const mp_limb_t *bp, mp_size_t sb, mp_limb_t a)
 {
-   long i;
-   unsigned long carry = 0, b;
-   unsigned long hi, lo, tmp, A[4];
+   mp_size_t i;
+   mp_limb_t carry = 0, b;
+   mp_limb_t hi, lo, tmp, A[4];
 
    A[0] = 0;		A[1] = a;
    A[2] = A[1] << 1;	A[3] = A[2] ^ a;
@@ -104,13 +104,13 @@ gf2x_mul_1_n (unsigned long *cp, const unsigned long *bp, long sb, unsigned long
    lo = (lo << 4) ^ (A[(b >> 2) & 3] << 2) ^ A[b & 3];
 
    tmp = -((a >> 31) & 1);
-   tmp &= ((b & 0xeeeeeeee) >> 1);
+   tmp &= ((b & (mp_limb_t) 0xeeeeeeee) >> 1);
    hi = hi ^ tmp;
    tmp = -((a >> 30) & 1);
-   tmp &= ((b & 0xcccccccc) >> 2);
+   tmp &= ((b & (mp_limb_t) 0xcccccccc) >> 2);
    hi = hi ^ tmp;
    tmp = -((a >> 29) & 1);
-   tmp &= ((b & 0x88888888) >> 3);
+   tmp &= ((b & (mp_limb_t) 0x88888888) >> 3);
    hi = hi ^ tmp;
 
    cp[i] = carry ^ lo;
@@ -119,13 +119,13 @@ gf2x_mul_1_n (unsigned long *cp, const unsigned long *bp, long sb, unsigned long
    return carry;
 }
 
-GF2X_STORAGE_CLASS_addmul_1_n unsigned long
-gf2x_addmul_1_n (unsigned long *dp, const unsigned long *cp, const unsigned long* bp, long sb,
-        unsigned long a)
+GF2X_STORAGE_CLASS_addmul_1_n mp_limb_t
+gf2x_addmul_1_n (mp_limb_t *dp, const mp_limb_t *cp, const mp_limb_t* bp, mp_size_t sb,
+        mp_limb_t a)
 {
-   long i;
-   unsigned long carry = 0, b;
-   unsigned long hi, lo, tmp, A[4];
+   mp_size_t i;
+   mp_limb_t carry = 0, b;
+   mp_limb_t hi, lo, tmp, A[4];
 
    A[0] = 0;		A[1] = a;
    A[2] = A[1] << 1;	A[3] = A[2] ^ a;
@@ -150,13 +150,13 @@ gf2x_addmul_1_n (unsigned long *dp, const unsigned long *cp, const unsigned long
    lo = (lo << 4) ^ (A[(b >> 2) & 3] << 2) ^ A[b & 3];
 
    tmp = -((a >> 31) & 1);
-   tmp &= ((b & 0xeeeeeeee) >> 1);
+   tmp &= ((b & (mp_limb_t) 0xeeeeeeee) >> 1);
    hi = hi ^ tmp;
    tmp = -((a >> 30) & 1);
-   tmp &= ((b & 0xcccccccc) >> 2);
+   tmp &= ((b & (mp_limb_t) 0xcccccccc) >> 2);
    hi = hi ^ tmp;
    tmp = -((a >> 29) & 1);
-   tmp &= ((b & 0x88888888) >> 3);
+   tmp &= ((b & (mp_limb_t) 0x88888888) >> 3);
    hi = hi ^ tmp;
 
    dp[i] = cp[i] ^ (carry ^ lo);

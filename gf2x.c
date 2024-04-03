@@ -42,8 +42,8 @@
 
 int gf2x_lib_version_code = GF2X_VERSION_CODE;
 
-void gf2x_mul_basecase_inner(unsigned long * c, const unsigned long * a,
-			 long na, const unsigned long * b, long nb)
+void gf2x_mul_basecase_inner(mp_limb_t * c, const mp_limb_t * a,
+			 mp_size_t na, const mp_limb_t * b, mp_size_t nb)
 {
     assert(c != a);
     assert(c != b);
@@ -68,10 +68,9 @@ void gf2x_mul_basecase_inner(unsigned long * c, const unsigned long * a,
 	}
     } else if (na < nb) {
         /* FIXME -- this does not seem efficient */
-        long i;
         /* No need to clear c[], it's filled up progressively */
         c[nb] = gf2x_mul_1_n(c, b, nb, a[0]);
-        for (i = 1; i < na; i++) {
+        for (mp_size_t i = 1; i < na; i++) {
             c[nb + i] = gf2x_addmul_1_n(c + i, c + i, b, nb, a[i]);
         }
     } else {
@@ -98,21 +97,21 @@ void gf2x_mul_pool_clear(gf2x_mul_pool_t p)
     p->stk_size = 0;
 }
 
-int gf2x_mul(unsigned long * c,
-        const unsigned long * a, unsigned long sa,
-        const unsigned long * b, unsigned long sb)
+int gf2x_mul(mp_limb_t * c,
+        const mp_limb_t * a, mp_size_t sa,
+        const mp_limb_t * b, mp_size_t sb)
 {
     return gf2x_mul_r(c, a, sa, b, sb, NULL);
 }
 
-int gf2x_mul_r(unsigned long * c,
-        const unsigned long * a, unsigned long sa,
-        const unsigned long * b, unsigned long sb, gf2x_mul_pool_t pool)
+int gf2x_mul_r(mp_limb_t * c,
+        const mp_limb_t * a, mp_size_t sa,
+        const mp_limb_t * b, mp_size_t sb, gf2x_mul_pool_t pool)
 {
     int rc = 0;
-    unsigned long sc = sa + sb;
+    mp_size_t sc = sa + sb;
     /* As a starting guess, assume that c may alias a or b */
-    unsigned long * dst = c;
+    mp_limb_t * dst = c;
     gf2x_mul_pool_t xxpool;
     struct gf2x_mul_pool_s * xpool = NULL;
 
@@ -124,7 +123,7 @@ int gf2x_mul_r(unsigned long * c,
     if (sa < GF2X_MUL_KARA_THRESHOLD) {
         /* This calls the hand-crafted code if sa == sb */
         if (dst == a || dst == b) {
-            dst = malloc(sc * sizeof(unsigned long));
+            dst = malloc(sc * sizeof(mp_limb_t));
             if (dst == NULL) {
                 rc = GF2X_ERROR_OUT_OF_MEMORY;
                 goto end_of_gf2x_mul_r;
@@ -137,8 +136,10 @@ int gf2x_mul_r(unsigned long * c,
     /* This ugly cpp block entirely disables the FFT if it has
      * not yet been tuned */
 #ifdef GF2X_MUL_FFT_TABLE
-    long ix, K, sab = sc / 2;
-    long max_ix = sizeof(T_FFT_TAB)/sizeof(T_FFT_TAB[0]);
+    long K;
+    mp_size_t ix;
+    mp_size_t sab = sc / 2;
+    mp_size_t max_ix = sizeof(T_FFT_TAB)/sizeof(T_FFT_TAB[0]);
     for (ix = 0; ix + 1 < max_ix && T_FFT_TAB[ix + 1][0] <= sab; ix++);
     /* now T_FFT_TAB[ix][0] <= sab < T_FFT_TAB[ix+1][0] */
     K = T_FFT_TAB[ix][1];
@@ -154,7 +155,7 @@ int gf2x_mul_r(unsigned long * c,
     }
 #endif
 
-    unsigned long sp, sp2;
+    mp_size_t sp, sp2;
     sp = gf2x_toomspace(sa); // Space for balanced TC routines
 
     if (sa != sb)
@@ -175,7 +176,7 @@ int gf2x_mul_r(unsigned long * c,
     }
 
     if (xpool->stk_size < sp) {
-        void * p = realloc(xpool->stk, sp * sizeof(unsigned long));
+        void * p = realloc(xpool->stk, sp * sizeof(mp_limb_t));
         if (p == NULL) {
             rc = GF2X_ERROR_OUT_OF_MEMORY;
             goto end_of_gf2x_mul_r;
@@ -186,7 +187,7 @@ int gf2x_mul_r(unsigned long * c,
 
     /* None of the alternatives below supports c aliasing a or b */
     if (dst == a || dst == b) {
-        dst = malloc(sc * sizeof(unsigned long));
+        dst = malloc(sc * sizeof(mp_limb_t));
         if (dst == NULL) {
             rc = GF2X_ERROR_OUT_OF_MEMORY;
             goto end_of_gf2x_mul_r;
@@ -203,13 +204,13 @@ int gf2x_mul_r(unsigned long * c,
         gf2x_mul_tc3u(dst, b, sb, a, xpool->stk);
 #endif  /* GPL_CODE_PRESENT */
     } else {
-        unsigned long *v = xpool->stk + gf2x_toomspace(sa);
+        mp_limb_t *v = xpool->stk + gf2x_toomspace(sa);
 
-        unsigned long i, j;
+        mp_size_t i, j;
 
-        memset(dst, 0, sc * sizeof(unsigned long));
+        memset(dst, 0, sc * sizeof(mp_limb_t));
 
-        unsigned long * ptr = dst;
+        mp_limb_t * ptr = dst;
 
         for (;;) {
             if (sa == 0)
@@ -229,8 +230,8 @@ int gf2x_mul_r(unsigned long * c,
             }
 
             {
-                const unsigned long *t;
-                unsigned long st;
+                const mp_limb_t *t;
+                mp_size_t st;
 
                 /* Swap a and b, and go for the next spin */
                 t = a;
@@ -249,10 +250,45 @@ end_of_gf2x_mul_r:
     }
     if (dst && dst != c) {
         /* Then we have allocated a temp buffer */
-        memcpy(c, dst, sc * sizeof(unsigned long));
+        memcpy(c, dst, sc * sizeof(mp_limb_t));
         free(dst);
     }
     return rc;
+}
+
+void mp2x_init(mp2x_ptr x) { mpz_init(x); }
+void mp2x_init_set(mp2x_ptr x, mp2x_srcptr y) { mpz_init_set(x, y); }
+void mp2x_set(mp2x_ptr x, mp2x_srcptr y) { mpz_set(x, y); }
+void mp2x_init_set_ui(mp2x_ptr x, unsigned long y) { mpz_init_set_ui(x, y); }
+void mp2x_set_ui(mp2x_ptr x, unsigned long y) { mpz_set_ui(x, y); }
+void mp2x_clear(mp2x_ptr x) { mpz_clear(x); }
+void mp2x_realloc2(mp2x_ptr x, mp_bitcnt_t ns) { mpz_realloc2(x, ns); }
+void _mp2x_realloc(mp2x_ptr x, mp_size_t ns) { _mpz_realloc(x, ns); }
+
+void mp2x_mul(mp2x_ptr rop, mp2x_srcptr op1, mp2x_srcptr op2)
+{
+    mp_size_t s1 = mpz_size(op1);
+    mp_size_t s2 = mpz_size(op2);
+    ASSERT(s1 >= 0);
+    ASSERT(s2 >= 0);
+    _mp2x_realloc(rop, s1 + s2);
+    gf2x_mul(rop->_mp_d, op1->_mp_d, s1, op2->_mp_d, s2);
+}
+
+void mp2x_add(mp2x_ptr rop, mp2x_srcptr op1, mp2x_srcptr op2) {
+    mpz_xor(rop, op1, op2);
+}
+
+void gf2x_add_n(mp_limb_t *RP, const mp_limb_t *S1P, const
+          mp_limb_t *S2P, mp_size_t N)
+{
+#if __GNU_MP_VERSION >= 5
+    if (N) mpn_xor_n(RP, S1P, S2P, N);
+#else
+    for(mp_size_t i = 0 ; i < N ; i++) {
+        RP[i] = S1P[i] ^ S2P[i];
+    }
+#endif
 }
 
 /* vim: set sw=4 sta et: */

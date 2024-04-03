@@ -34,13 +34,13 @@
 #include "gf2x/gf2x-small.h"
 
 GF2X_STORAGE_CLASS_mul5
-void gf2x_mul5 (unsigned long *c, const unsigned long *a,
-        const unsigned long *b)
+void gf2x_mul5 (mp_limb_t *c, const mp_limb_t *a,
+        const mp_limb_t *b)
 {
   /* Montgomery formulae with 13 multiplications, see
      Five, Six, and Seven-Term {K}aratsuba-Like Formulae,
      IEEE Transactions on Computers, volume 54, number 3, p. 362-369, 2005 */
-  unsigned long ta[3], tb[3], pa[8], pb[8], p[26], t[14];
+  mp_limb_t ta[3], tb[3], pa[8], pb[8], p[26], t[14];
   ta[0] = a[0]  ^ a[4]         ; tb[0] = b[0]  ^ b[4];
   ta[1] = a[1]  ^ a[2]         ; tb[1] = b[1]  ^ b[2];
   ta[2] = a[3]  ^ ta[0]        ; tb[2] = b[3]  ^ tb[0];

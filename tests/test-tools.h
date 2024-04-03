@@ -29,19 +29,23 @@
 #define TEST_TOOLS_H_
 
 #include <stdint.h>
+#include <gmp.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* fill the area a[0..X[ with n1 32-bit integers, all equal to
- * startvalue*ratio^i (for to i<n1). This represent n1 unsigned longs on
+/* fill the area pointed by a with n1 32-bit integers, all equal to
+ * startvalue*ratio^i (for to i<n1). This represent n1 mp_limb_t on
  * 32-bits, and twice less on 64 bits). We assume little-endian.
+ *
+ * Attention: n1 is **NOT** the limb count here ! We do so because we
+ * want something consistent across 32- and 64-bits
  */
-uint32_t fill(unsigned long * a, int n1, uint32_t startvalue, uint32_t ratio);
+uint32_t fill(mp_limb_t * a, mp_size_t n1, uint32_t startvalue, uint32_t ratio);
 
 /* return the crc32 mod x^32 + x^7 + x^6 + x^2 + 1 of the memory area */
-uint32_t crc32(unsigned long * c, int n3, uint32_t v);
+uint32_t crc32(mp_limb_t * c, mp_size_t n3, uint32_t v);
 
 #ifdef __cplusplus
 }

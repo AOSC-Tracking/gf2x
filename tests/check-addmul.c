@@ -32,7 +32,7 @@
 #include "gf2x/gf2x-impl.h"
 #include "gf2x/gf2x_mul1.h"
 
-unsigned long longrand()
+mp_limb_t longrand()
 {
 #if RAND_MAX < LONG_MAX
     return rand() * ((long)RAND_MAX+1) + rand();
@@ -43,13 +43,13 @@ unsigned long longrand()
 
 /* check gf2x_mul_1_n against gf2x_addmul_1_n */
 static void
-check_gf2x_mul_1_n (long sb)
+check_gf2x_mul_1_n (mp_size_t sb)
 {
-  unsigned long *cp = malloc ((sb + 1) * sizeof (unsigned long));
-  unsigned long *refcp = malloc ((sb + 1) * sizeof (unsigned long));
-  unsigned long *bp = malloc (sb * sizeof (unsigned long));
-  long i;
-  unsigned long a;
+  mp_limb_t *cp = malloc ((sb + 1) * sizeof (mp_limb_t));
+  mp_limb_t *refcp = malloc ((sb + 1) * sizeof (mp_limb_t));
+  mp_limb_t *bp = malloc (sb * sizeof (mp_limb_t));
+  mp_size_t i;
+  mp_limb_t a;
 
   for (i = 0; i < sb; i++)
     bp[i] = longrand ();
@@ -63,7 +63,7 @@ check_gf2x_mul_1_n (long sb)
 
   /* using gf2x_addmul_1_n */
   for (i = 0; i < sb + 1; i++)
-    refcp[i] = (unsigned long) 0;
+    refcp[i] = (mp_limb_t) 0;
   cp[sb] ^= gf2x_addmul_1_n (refcp, refcp, bp, sb, a);
 
   for (i = 0; i < sb + 1; i++)

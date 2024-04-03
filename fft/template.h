@@ -66,8 +66,8 @@ extern "C" {
 
 int XXX_info_init(
         XXX_info_ptr p,
-        size_t bits_a,
-        size_t bits_b);
+        mp_bitcnt_t bits_a,
+        mp_bitcnt_t bits_b);
 /* Basic constructor. Used to multiply polynomials with the given number
  * of bits.
  *
@@ -78,8 +78,8 @@ int XXX_info_init(
 
 int XXX_info_init_mp(
         XXX_info_ptr p,
-        size_t bits_a,
-        size_t bits_b);
+        mp_bitcnt_t bits_a,
+        mp_bitcnt_t bits_b);
 /* Used to compute middle products of polynomials with the given number
  * of bits. That is, the result MP(a, b) consists of coefficients of
  * degrees MIN(bits_a, bits_b)-1 to MAX(bits_a, bits_b)-1 (inclusive),
@@ -190,13 +190,13 @@ void XXX_free(
 XXX_ptr XXX_get(
         XXX_info_srcptr o,
         XXX_ptr ptr,
-        size_t k);
+        mp_size_t k);
 /* Get the k-th transform. */
 
 XXX_srcptr XXX_get_const(
         XXX_info_srcptr o,
         XXX_srcptr ptr,
-        size_t k);
+        mp_size_t k);
 /* Get the k-th transform. */
 
 void XXX_zero(
@@ -246,7 +246,6 @@ int XXX_check(
  * pointer-correct if relevant). This might be a noop if the transforms
  * are free of any pointers, which is always the case with gf2x. */
 
-#if 0 && defined(__GNU_MP__) /* we don't want a gmp dependency... */
 void XXX_fill_random(
         XXX_info_srcptr o,
         XXX_ptr ptr,
@@ -255,7 +254,6 @@ void XXX_fill_random(
 /* fill n consecutive transforms with random data from the provided
  * random state.
  */
-#endif
 
 void XXX_add(
         XXX_info_srcptr o,
@@ -267,11 +265,11 @@ void XXX_add(
 int XXX_dft(
         XXX_info_srcptr o,
         XXX_ptr tr,
-        const unsigned long * a,
-        size_t bits_a,
+        const mp_limb_t * a,
+        mp_bitcnt_t bits_a,
         XXX_ptr temp1);
 /* Compute the dft of the polynomial pointed to by a. Attention: the size
- * is given in number of *bits*, not in number of unsigned longs.  temp1
+ * is given in number of *bits*, not in number of mp_limb_t.  temp1
  * must point to storage of size sizes[1], with sizes[] filled as in the
  * XXX_info_get_alloc_sizes call.
  *
@@ -281,13 +279,13 @@ int XXX_dft(
 
 int XXX_ift(
         XXX_info_srcptr o,
-        unsigned long * c,
-        size_t bits_c,
+        mp_limb_t * c,
+        mp_bitcnt_t bits_c,
         XXX_ptr tr,
         XXX_ptr temp1);
 /* Compute the ift of the transform tr, to polynomial pointed to by c.
  * Attention: the size is given in number of *bits*, not in number of
- * unsigned longs.  temp1 must point to storage of size sizes[1], with
+ * mp_limb_t.  temp1 must point to storage of size sizes[1], with
  * sizes[] filled as in the XXX_info_get_alloc_sizes call.
  *
  * Returns 0 on success or GF2X_ERROR_OUT_OF_MEMORY (only minor extra
@@ -383,7 +381,7 @@ struct XXX_info {
     {
         XXX_info_init_empty(this);
     }
-    inline XXX_info(size_t nF, size_t nG)
+    inline XXX_info(mp_bitcnt_t nF, mp_bitcnt_t nG)
     {
         if (XXX_info_init(this, nF, nG) < 0)
             throw ctor_fails();
@@ -400,13 +398,13 @@ struct XXX_info {
         return *this;
     }
     /* Use named constructor idiom for the variants */
-    inline static XXX_info mul_info(size_t nF, size_t nG) {
+    inline static XXX_info mul_info(mp_bitcnt_t nF, mp_bitcnt_t nG) {
         XXX_info a;
         if (XXX_info_init(&a, nF, nG) < 0)
             throw ctor_fails();
         return a;
     }
-    inline static XXX_info mp_info(size_t nF, size_t nG) {
+    inline static XXX_info mp_info(mp_bitcnt_t nF, mp_bitcnt_t nG) {
         XXX_info a;
         if (XXX_info_init_mp(&a, nF, nG) < 0)
             throw ctor_fails();
@@ -430,24 +428,22 @@ struct XXX_info {
     inline size_t transform_size() const { return XXX_transform_size(this); }
     inline ptr alloc(size_t n = 1) const { return XXX_alloc(this, n); }
     inline void free(ptr x, size_t n = 1) const { XXX_free(this, x, n); }
-    inline ptr get(ptr x, size_t k) const { return XXX_get(this, x, k); }
-    inline srcptr get(srcptr x, size_t k) const { return XXX_get_const(this, x, k); }
+    inline ptr get(ptr x, mp_size_t k) const { return XXX_get(this, x, k); }
+    inline srcptr get(srcptr x, mp_size_t k) const { return XXX_get_const(this, x, k); }
     inline void zero(ptr x, size_t n = 1) const { XXX_zero(this, x, n); }
     inline void to_export(ptr x, size_t n = 1) const { XXX_export(this, x, n); }
     inline void to_import(ptr x, size_t n = 1) const { XXX_import(this, x, n); }
     inline void prepare(ptr x, size_t n = 1) const { XXX_prepare(this, x, n); }
     inline bool check(srcptr x, size_t n, bool printf_diagnostics) const { return XXX_check(this, x, n, printf_diagnostics); }
     inline bool check(srcptr x, bool printf_diagnostics) const { return XXX_check(this, x, 1, printf_diagnostics); }
-#if 0 && defined(__GNU_MP__) /* we don't want a gmp dependency... */
     inline void fill_random(ptr x, size_t n, gmp_randstate_t rstate) const {
         XXX_fill_random(x, n, rstate);
     }
     inline void fill_random(ptr x, gmp_randstate_t rstate) const {
         XXX_fill_random(x, 1, rstate);
     }
-#endif
 
-    inline int dft(ptr x, const unsigned long * F, size_t nF, ptr temp1) const {
+    inline int dft(ptr x, const mp_limb_t * F, mp_bitcnt_t nF, ptr temp1) const {
         return XXX_dft(this, x, F, nF, temp1);
     }
     inline int compose(ptr y, srcptr x1, srcptr x2, ptr temp2) const
@@ -470,7 +466,7 @@ struct XXX_info {
     {
         XXX_cpy(this, y, x, n);
     }
-    inline int ift(unsigned long * H, size_t Hl, ptr h, ptr temp1) const
+    inline int ift(mp_limb_t * H, mp_bitcnt_t, ptr h, ptr temp1) const
     {
         return XXX_ift(this, H, Hl, h, temp1);
     }

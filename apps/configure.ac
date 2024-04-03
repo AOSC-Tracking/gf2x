@@ -26,7 +26,7 @@
 
 AC_INIT([gf2x-apps], [1.3.0])
 
-: ${CXXFLAGS=-g -O4 -std=c++11 -fopenmp}
+: ${CXXFLAGS=-g -O3 -std=c++11 -fopenmp}
 
 # AC_CONFIG_AUX_DIR([config])
 # AC_CONFIG_MACRO_DIR([config])

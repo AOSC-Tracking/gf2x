@@ -36,11 +36,11 @@
 
 /* uses the variant of Karatsuba with 6 multiplications */
 GF2X_STORAGE_CLASS_mul3
-void gf2x_mul3 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul3 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[3], bb[3];
-  unsigned long p0[2], p1[2], p2[2];
-  unsigned long pp0[2], pp1[2], pp2[2];
+  mp_limb_t aa[3], bb[3];
+  mp_limb_t p0[2], p1[2], p2[2];
+  mp_limb_t pp0[2], pp1[2], pp2[2];
   aa[0] = a[1]^a[2];
   aa[1] = a[0]^a[2];
   aa[2] = a[0]^a[1];

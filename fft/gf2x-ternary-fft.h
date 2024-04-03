@@ -68,8 +68,8 @@ extern "C" {
 
 extern int gf2x_ternary_fft_info_init(
         gf2x_ternary_fft_info_ptr p,
-        size_t bits_a,
-        size_t bits_b) GF2X_EXPORTED;
+        mp_bitcnt_t bits_a,
+        mp_bitcnt_t bits_b) GF2X_EXPORTED;
 /* Basic constructor. Used to multiply polynomials with the given number
  * of bits.
  *
@@ -80,8 +80,8 @@ extern int gf2x_ternary_fft_info_init(
 
 extern int gf2x_ternary_fft_info_init_mp(
         gf2x_ternary_fft_info_ptr p,
-        size_t bits_a,
-        size_t bits_b) GF2X_EXPORTED;
+        mp_bitcnt_t bits_a,
+        mp_bitcnt_t bits_b) GF2X_EXPORTED;
 /* Used to compute middle products of polynomials with the given number
  * of bits. That is, the result MP(a, b) consists of coefficients of
  * degrees MIN(bits_a, bits_b)-1 to MAX(bits_a, bits_b)-1 (inclusive),
@@ -160,7 +160,7 @@ extern char * gf2x_ternary_fft_info_explain(
 
 /* End of automatically generated section */
 
-typedef unsigned long gf2x_ternary_fft_elt;
+typedef mp_limb_t gf2x_ternary_fft_elt;
 /* The section below is automatically generated */
 /* inline: export import prepare check */
 
@@ -192,13 +192,13 @@ extern void gf2x_ternary_fft_free(
 extern gf2x_ternary_fft_ptr gf2x_ternary_fft_get(
         gf2x_ternary_fft_info_srcptr o,
         gf2x_ternary_fft_ptr ptr,
-        size_t k) GF2X_EXPORTED;
+        mp_size_t k) GF2X_EXPORTED;
 /* Get the k-th transform. */
 
 extern gf2x_ternary_fft_srcptr gf2x_ternary_fft_get_const(
         gf2x_ternary_fft_info_srcptr o,
         gf2x_ternary_fft_srcptr ptr,
-        size_t k) GF2X_EXPORTED;
+        mp_size_t k) GF2X_EXPORTED;
 /* Get the k-th transform. */
 
 extern void gf2x_ternary_fft_zero(
@@ -248,7 +248,6 @@ static inline int gf2x_ternary_fft_check(
  * pointer-correct if relevant). This might be a noop if the transforms
  * are free of any pointers, which is always the case with gf2x. */
 
-#if 0 && defined(__GNU_MP__) /* we don't want a gmp dependency... */
 extern void gf2x_ternary_fft_fill_random(
         gf2x_ternary_fft_info_srcptr o,
         gf2x_ternary_fft_ptr ptr,
@@ -257,7 +256,6 @@ extern void gf2x_ternary_fft_fill_random(
 /* fill n consecutive transforms with random data from the provided
  * random state.
  */
-#endif
 
 extern void gf2x_ternary_fft_add(
         gf2x_ternary_fft_info_srcptr o,
@@ -269,11 +267,11 @@ extern void gf2x_ternary_fft_add(
 extern int gf2x_ternary_fft_dft(
         gf2x_ternary_fft_info_srcptr o,
         gf2x_ternary_fft_ptr tr,
-        const unsigned long * a,
-        size_t bits_a,
+        const mp_limb_t * a,
+        mp_bitcnt_t bits_a,
         gf2x_ternary_fft_ptr temp1) GF2X_EXPORTED;
 /* Compute the dft of the polynomial pointed to by a. Attention: the size
- * is given in number of *bits*, not in number of unsigned longs.  temp1
+ * is given in number of *bits*, not in number of mp_limb_t.  temp1
  * must point to storage of size sizes[1], with sizes[] filled as in the
  * gf2x_ternary_fft_info_get_alloc_sizes call.
  *
@@ -283,13 +281,13 @@ extern int gf2x_ternary_fft_dft(
 
 extern int gf2x_ternary_fft_ift(
         gf2x_ternary_fft_info_srcptr o,
-        unsigned long * c,
-        size_t bits_c,
+        mp_limb_t * c,
+        mp_bitcnt_t bits_c,
         gf2x_ternary_fft_ptr tr,
         gf2x_ternary_fft_ptr temp1) GF2X_EXPORTED;
 /* Compute the ift of the transform tr, to polynomial pointed to by c.
  * Attention: the size is given in number of *bits*, not in number of
- * unsigned longs.  temp1 must point to storage of size sizes[1], with
+ * mp_limb_t.  temp1 must point to storage of size sizes[1], with
  * sizes[] filled as in the gf2x_ternary_fft_info_get_alloc_sizes call.
  *
  * Returns 0 on success or GF2X_ERROR_OUT_OF_MEMORY (only minor extra
@@ -353,12 +351,15 @@ extern int gf2x_ternary_fft_addcompose(
 /* End of automatically generated section */
 
 struct gf2x_ternary_fft_info {
-    size_t bits_a;  // number of bits of operand1
-    size_t bits_b;  // number of bits of operand2
-    size_t K;       // 0 indicates fallback.
-    size_t M;
-    size_t * perm;
-    size_t mp_shift;
+    mp_bitcnt_t bits_a;  // number of bits of operand1
+    mp_bitcnt_t bits_b;  // number of bits of operand2
+
+    /* these three should really be of type long */
+    mp_size_t K;       // 0 indicates fallback.
+    mp_size_t M;
+    mp_size_t * perm;
+
+    mp_bitcnt_t mp_shift;
     int split;  // boolean
     /* The section below is automatically generated */
     /* pod: no */
@@ -391,7 +392,7 @@ struct gf2x_ternary_fft_info {
     {
         gf2x_ternary_fft_info_init_empty(this);
     }
-    inline gf2x_ternary_fft_info(size_t nF, size_t nG)
+    inline gf2x_ternary_fft_info(mp_bitcnt_t nF, mp_bitcnt_t nG)
     {
         if (gf2x_ternary_fft_info_init(this, nF, nG) < 0)
             throw ctor_fails();
@@ -408,13 +409,13 @@ struct gf2x_ternary_fft_info {
         return *this;
     }
     /* Use named constructor idiom for the variants */
-    inline static gf2x_ternary_fft_info mul_info(size_t nF, size_t nG) {
+    inline static gf2x_ternary_fft_info mul_info(mp_bitcnt_t nF, mp_bitcnt_t nG) {
         gf2x_ternary_fft_info a;
         if (gf2x_ternary_fft_info_init(&a, nF, nG) < 0)
             throw ctor_fails();
         return a;
     }
-    inline static gf2x_ternary_fft_info mp_info(size_t nF, size_t nG) {
+    inline static gf2x_ternary_fft_info mp_info(mp_bitcnt_t nF, mp_bitcnt_t nG) {
         gf2x_ternary_fft_info a;
         if (gf2x_ternary_fft_info_init_mp(&a, nF, nG) < 0)
             throw ctor_fails();
@@ -438,24 +439,22 @@ struct gf2x_ternary_fft_info {
     inline size_t transform_size() const { return gf2x_ternary_fft_transform_size(this); }
     inline ptr alloc(size_t n = 1) const { return gf2x_ternary_fft_alloc(this, n); }
     inline void free(ptr x, size_t n = 1) const { gf2x_ternary_fft_free(this, x, n); }
-    inline ptr get(ptr x, size_t k) const { return gf2x_ternary_fft_get(this, x, k); }
-    inline srcptr get(srcptr x, size_t k) const { return gf2x_ternary_fft_get_const(this, x, k); }
+    inline ptr get(ptr x, mp_size_t k) const { return gf2x_ternary_fft_get(this, x, k); }
+    inline srcptr get(srcptr x, mp_size_t k) const { return gf2x_ternary_fft_get_const(this, x, k); }
     inline void zero(ptr x, size_t n = 1) const { gf2x_ternary_fft_zero(this, x, n); }
     inline void to_export(ptr x, size_t n = 1) const { gf2x_ternary_fft_export(this, x, n); }
     inline void to_import(ptr x, size_t n = 1) const { gf2x_ternary_fft_import(this, x, n); }
     inline void prepare(ptr x, size_t n = 1) const { gf2x_ternary_fft_prepare(this, x, n); }
     inline bool check(srcptr x, size_t n, bool printf_diagnostics) const { return gf2x_ternary_fft_check(this, x, n, printf_diagnostics); }
     inline bool check(srcptr x, bool printf_diagnostics) const { return gf2x_ternary_fft_check(this, x, 1, printf_diagnostics); }
-#if 0 && defined(__GNU_MP__) /* we don't want a gmp dependency... */
     inline void fill_random(ptr x, size_t n, gmp_randstate_t rstate) const {
         gf2x_ternary_fft_fill_random(x, n, rstate);
     }
     inline void fill_random(ptr x, gmp_randstate_t rstate) const {
         gf2x_ternary_fft_fill_random(x, 1, rstate);
     }
-#endif
 
-    inline int dft(ptr x, const unsigned long * F, size_t nF, ptr temp1) const {
+    inline int dft(ptr x, const mp_limb_t * F, mp_bitcnt_t nF, ptr temp1) const {
         return gf2x_ternary_fft_dft(this, x, F, nF, temp1);
     }
     inline int compose(ptr y, srcptr x1, srcptr x2, ptr temp2) const
@@ -478,7 +477,7 @@ struct gf2x_ternary_fft_info {
     {
         gf2x_ternary_fft_cpy(this, y, x, n);
     }
-    inline int ift(unsigned long * H, size_t Hl, ptr h, ptr temp1) const
+    inline int ift(mp_limb_t * H, mp_bitcnt_t, ptr h, ptr temp1) const
     {
         return gf2x_ternary_fft_ift(this, H, Hl, h, temp1);
     }

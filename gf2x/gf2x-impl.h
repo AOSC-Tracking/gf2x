@@ -54,32 +54,17 @@
 #define ASSERT(x)	assert(x)
 #endif
 
-/* We use it for internal checking of the proper propagation of errors.
- */
-#ifndef GF2X_ATTRIBUTE_WARN_UNUSED_RESULT
 /* https://gcc.gnu.org/onlinedocs/gcc-3.3.6/gcc/Function-Attributes.html#Function-Attributes
  * https://gcc.gnu.org/onlinedocs/gcc-3.4.6/gcc/Function-Attributes.html#Function-Attributes
  */
-#ifndef GF2X_GNUC_VERSION_ATLEAST
-#define GF2X_LEXGE2(X,Y,A,B) (X>A || (X == A && Y >= B))
-#define GF2X_LEXGE3(X,Y,Z,A,B,C) (X>A || (X == A && GF2X_LEXGE2(Y,Z,B,C)))
-#define GF2X_LEXLE2(X,Y,A,B) GF2X_LEXGE2(A,B,X,Y)
-#define GF2X_LEXLE3(X,Y,Z,A,B,C) GF2X_LEXGE3(A,B,C,X,Y,Z)
-#ifndef GF2X_GNUC_VERSION_ATLEAST
-#ifndef __GNUC__
-#define GF2X_GNUC_VERSION_ATLEAST(X,Y,Z) 0
-#else
-#define GF2X_GNUC_VERSION_ATLEAST(X,Y,Z)     \
-    GF2X_LEXGE3(__GNUC__,__GNUC_MINOR__,__GNUC_PATCHLEVEL__,X,Y,Z)
-#endif
-#endif
-#endif
+
+
 #if GF2X_GNUC_VERSION_ATLEAST(3,4,0)
 #define GF2X_ATTRIBUTE_WARN_UNUSED_RESULT __attribute__ ((warn_unused_result))
 #else
 #define GF2X_ATTRIBUTE_WARN_UNUSED_RESULT
 #endif
-#endif
+
 #ifndef MAX
 #define MAX(a,b)        ((a)<(b) ? (b) : (a))
 #endif
@@ -89,49 +74,40 @@
 extern "C" {
 #endif
 
-extern long gf2x_toomspace(long n);
-extern long gf2x_toomuspace(long n);
+extern mp_size_t gf2x_toomspace(mp_size_t n);
+extern mp_size_t gf2x_toomuspace(mp_size_t n);
 
-extern void gf2x_mul_basecase_inner(unsigned long * c, const unsigned long * a,
-			 long na, const unsigned long * b, long nb);
-#if GF2X_GNUC_VERSION_ATLEAST(3, 4, 0)
-#define gf2x_is_static_true(x) (__builtin_constant_p((x)) && (x))
-#define gf2x_static_assert(name, x) char name[gf2x_is_static_true(x)] GF2X_MAYBE_UNUSED
-#else
-#define gf2x_static_assert(name, x) /**/
-#endif
+extern void gf2x_mul_basecase_inner(mp_limb_t * c, const mp_limb_t * a,
+			 mp_size_t na, const mp_limb_t * b, mp_size_t nb);
 #define gf2x_mul_basecase(c,a,na,b,nb) do {			        \
     gf2x_static_assert(dummy, MAX(na, nb) < GF2X_MUL_KARA_THRESHOLD);   \
     gf2x_mul_basecase_inner(c, a, na, b, nb);				\
 } while (0)
 
-extern void gf2x_mul_toom(unsigned long *c, const unsigned long *a,
-			const unsigned long *b, long n, unsigned long *stk);
-extern void gf2x_mul_kara(unsigned long *c, const unsigned long *a, const unsigned long *b,
-			long n, unsigned long *stk);
-#if GF2X_HAVE_SSE2_SUPPORT && (GF2X_WORDSIZE == 64)
+extern void gf2x_mul_toom(mp_limb_t *c, const mp_limb_t *a,
+			const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_kara(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b,
+			mp_size_t n, mp_limb_t *stk);
+
+#if GF2X_HAVE_SSE2_SUPPORT && GMP_LIMB_BITS == 64
+
 #define HAVE_KARAX
-extern void gf2x_mul_karax(unsigned long *c, const unsigned long *a, const unsigned long *b,
-                           long n, unsigned long *stk);
-extern void gf2x_mul_tc3x(unsigned long *c, const unsigned long *a, const unsigned long *b,
-                          long n, unsigned long *stk);
+extern void gf2x_mul_karax(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc3x(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
 #endif
+
 #if GPL_CODE_PRESENT
-extern void gf2x_mul_tc3(unsigned long *c, const unsigned long *a, const unsigned long *b,
-		 	long n, unsigned long *stk);
-extern void gf2x_mul_tc3w(unsigned long *c, const unsigned long *a, const unsigned long *b,
-		        long n, unsigned long *stk);
-extern void gf2x_mul_tc4(unsigned long *c, const unsigned long *a, const unsigned long *b,
-			long n, unsigned long *stk);
-extern void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
-	      const unsigned long * b, unsigned long * stk);
+extern void gf2x_mul_tc3(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc3w(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc4(mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b, mp_size_t n, mp_limb_t *stk);
+extern void gf2x_mul_tc3u(mp_limb_t * c, const mp_limb_t * a, mp_size_t sa, const mp_limb_t * b, mp_limb_t * stk);
 #endif /* GPL_CODE_PRESENT */
 
-extern short gf2x_best_toom(unsigned long);
-extern long gf2x_toomspace(long);
+extern short gf2x_best_toom(mp_size_t);
+extern mp_size_t gf2x_toomspace(mp_size_t);
 
-extern short gf2x_best_utoom(unsigned long);
-extern long gf2x_toomuspace(long);
+extern short gf2x_best_utoom(mp_size_t);
+extern mp_size_t gf2x_toomuspace(mp_size_t);
 
 
 /* gf2x_mul_fft returns 0 on success, and a negative error
@@ -142,16 +118,16 @@ extern long gf2x_toomuspace(long);
 
 #define GF2X_MUL_FFT_MINIMUM_SIZE GF2X_TERNARY_FFT_MINIMUM_SIZE
 
-extern int gf2x_mul_fft(unsigned long *c, const unsigned long *a, size_t an,
-		            const unsigned long *b, size_t bn, long K)
+extern int gf2x_mul_fft(mp_limb_t *c, const mp_limb_t *a, mp_size_t an,
+		            const mp_limb_t *b, mp_size_t bn, mp_size_t K)
                         GF2X_ATTRIBUTE_WARN_UNUSED_RESULT;
 
 
 /* tunetoom.c need to poke into toom.c's tables ; that's very ugly. So
  * please don't use for anything else.
  * */
-extern short best_tab[GF2X_TOOM_TUNING_LIMIT];
-extern short best_utab[GF2X_TOOM_TUNING_LIMIT];
+extern short gf2x_toom_best_tab[GF2X_TOOM_TUNING_LIMIT];
+extern short gf2x_toom_best_utab[GF2X_TOOM_TUNING_LIMIT];
 
 #ifdef __cplusplus
 }

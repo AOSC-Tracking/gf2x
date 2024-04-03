@@ -34,10 +34,10 @@
 #include "gf2x/gf2x-small.h"
 
 GF2X_STORAGE_CLASS_mul6
-void gf2x_mul6 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul6 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
     /* specialized Karatsuba, RPB 20070518 */
-    unsigned long aa[3], bb[3], ab[6], ab3, ab4, ab5;
+    mp_limb_t aa[3], bb[3], ab[6], ab3, ab4, ab5;
     gf2x_mul3 (c+6, a+3, b+3);
     gf2x_mul3 (c, a, b);
     aa[0] = a[0] ^ a[3];

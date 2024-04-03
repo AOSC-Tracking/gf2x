@@ -6,5 +6,6 @@ includedir=@prefix@/include
 Name: @PACKAGE_NAME@
 Description: C library for multiplying polynomials over the binary field
 Version: @PACKAGE_VERSION@
+Requires: gmp >= 5.0.0
 Libs: -L${libdir} -lgf2x
 Cflags: -I${includedir}

@@ -35,7 +35,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -51,16 +51,16 @@ GF2X_STORAGE_CLASS_mul2
 #if defined(CARRY)
 /* {t, 4} <- {s1, 2} * {s2, 2}, and {c, 2} <- {s1+1, 1} * {s2+1, 1} */
 void
-gf2x_mul2c (unsigned long *t, unsigned long const *s1, unsigned long const *s2,
-            unsigned long *c)
+gf2x_mul2c (mp_limb_t *t, mp_limb_t const *s1, mp_limb_t const *s2,
+            mp_limb_t *c)
 #elif defined(BORROW)
 void
 /* {t, 4} <- {s1, 2} * {s2, 2}, knowing {c, 2} = {s1+1, 1} * {s2+1, 1} */
-gf2x_mul2b (unsigned long *t, unsigned long const *s1, unsigned long const *s2,
-            unsigned long const *c)
+gf2x_mul2b (mp_limb_t *t, mp_limb_t const *s1, mp_limb_t const *s2,
+            mp_limb_t const *c)
 #else
-void gf2x_mul2(unsigned long * t, unsigned long const * s1,
-        unsigned long const * s2)
+void gf2x_mul2(mp_limb_t * t, mp_limb_t const * s1,
+        mp_limb_t const * s2)
 #endif
 {
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))

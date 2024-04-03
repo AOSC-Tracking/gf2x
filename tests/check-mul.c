@@ -57,17 +57,16 @@ int main(int argc, char * argv[])
     int N1 = n1;
     int N2 = n2;
 
-#if GF2X_WORDSIZE == 64
+#if GMP_LIMB_BITS == 64
     N1 = N1 / 2 + (N1 & 1);
     N2 = N2 / 2 + (N2 & 1);
 #endif
 
     int N3 = N1 + N2;
 
-
-    unsigned long * a = malloc(N1 * sizeof(unsigned long));
-    unsigned long * b = malloc(N2 * sizeof(unsigned long));
-    unsigned long * c = malloc(N3 * sizeof(unsigned long));
+    mp_limb_t * a = malloc(N1 * sizeof(mp_limb_t));
+    mp_limb_t * b = malloc(N2 * sizeof(mp_limb_t));
+    mp_limb_t * c = malloc(N3 * sizeof(mp_limb_t));
 
     uint32_t start=0x32104567UL;
     uint32_t ratio=0x76540123UL;

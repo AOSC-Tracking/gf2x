@@ -36,9 +36,9 @@
 /* specialized Karatsuba, RPB 20070518 */
 /* slightly faster on bogong than version with loops */
     GF2X_STORAGE_CLASS_mul7
-void gf2x_mul7 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul7 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-    unsigned long aa[4], bb[4], ab[8], ab4, ab5, ab6, ab7;
+    mp_limb_t aa[4], bb[4], ab[8], ab4, ab5, ab6, ab7;
     gf2x_mul3 (c+8, a+4, b+4);
     gf2x_mul4 (c, a, b);
     aa[0] = a[0] ^ a[4];

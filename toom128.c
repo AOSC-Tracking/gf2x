@@ -26,7 +26,7 @@
 */
 
 /* Variants of Toom-Cook using SSE2 128-bit XOR, copied from toom.c.
-   Those routines assume that "unsigned long" is a 64-bit type. */
+   Those routines assume that "mp_limb_t" is a 64-bit type. */
 
 #include <stdio.h>
 #include <string.h> /* for memcpy() */
@@ -35,6 +35,11 @@
 #include "gf2x/gf2x-impl.h"
 
 #ifdef HAVE_KARAX
+
+#if GMP_LIMB_BITS != 64
+#error "This code is for 64-bit only"
+#endif
+
 #include <emmintrin.h>
 
 /* Let spx(n) be the space requirement (in number of 128-bit words) for stk
@@ -57,18 +62,20 @@
 #define PXOR(a,b) _mm_xor_si128(a,b)
 static void
 gf2x_mul_karax_internal (__m128i *c, const __m128i *a,
-                         const __m128i *b, long n, __m128i * stk, int odd)
+                         const __m128i *b, mp_size_t n, __m128i * stk, int odd)
 {
     __m128i *aa, *bb, *cc;
-    long j, d, n2;
+    mp_size_t j, d, n2;
+
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
 
     /* since this routine is usually faster than gf2x_mul_kara(), it calls
        itself recursively instead of calling gf2x_mul_toom(), thus we have
        to stop the recursion by calling gf2x_mul_basecase() */
     if (2 * n - odd < GF2X_MUL_KARA_THRESHOLD)
       {
-        gf2x_mul_basecase ((unsigned long*) c, (unsigned long*) a, 2 * n - odd,
-                           (unsigned long*) b, 2 * n - odd);
+        gf2x_mul_basecase ((mp_limb_t*) c, (mp_limb_t*) a, 2 * n - odd,
+                           (mp_limb_t*) b, 2 * n - odd);
         return;
       }
 
@@ -166,8 +173,8 @@ gf2x_mul_karax_internal (__m128i *c, const __m128i *a,
 }
 
 void
-gf2x_mul_karax (unsigned long *c, const unsigned long *a,
-                const unsigned long *b, long n, unsigned long *stk)
+gf2x_mul_karax (mp_limb_t *c, const mp_limb_t *a,
+                const mp_limb_t *b, mp_size_t n, mp_limb_t *stk)
 {
   if (((uintptr_t) stk) % 16)
     stk ++; /* ensure stk is 128-bit aligned */

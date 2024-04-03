@@ -33,12 +33,12 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-    GF2X_STORAGE_CLASS_mul6
-void gf2x_mul6 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+GF2X_STORAGE_CLASS_mul6
+void gf2x_mul6 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[6], bb[6];
-  unsigned long p0[4], p1[4], p2[4];
-  unsigned long pp0[4], pp1[4], pp2[4];
+  mp_limb_t aa[6], bb[6];
+  mp_limb_t p0[4], p1[4], p2[4];
+  mp_limb_t pp0[4], pp1[4], pp2[4];
   aa[0] = a[2]^a[4];
   aa[1] = a[3]^a[5];
   aa[2] = a[0]^a[4];

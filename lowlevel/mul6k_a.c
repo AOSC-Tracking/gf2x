@@ -33,13 +33,13 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-    GF2X_STORAGE_CLASS_mul6
-void gf2x_mul6 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+GF2X_STORAGE_CLASS_mul6
+void gf2x_mul6 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
   /* This code uses the K3 formula from Weimerskirch and Paar,
      http://weimerskirch.org/papers/Weimerskirch_Karatsuba.pdf,
      which performs only 6 calls to gf2x_mul2. */
-  unsigned long d01[4], d1[4], d12[4], aa[2], bb[2];
+  mp_limb_t d01[4], d1[4], d12[4], aa[2], bb[2];
   gf2x_mul2 (c,         a,     b); /* D0 */
   gf2x_mul2 (d1,    a + 2, b + 2); /* D1 */
   gf2x_mul2 (c + 8, a + 4, b + 4); /* D2 */

@@ -35,7 +35,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 32
+#if GMP_LIMB_BITS != 32
 #error "This code is for 32-bit only"
 #endif
 
@@ -55,8 +55,8 @@
 /* This has been edited without testing */
 
 GF2X_STORAGE_CLASS_mul3
-void gf2x_mul3(unsigned long *t, unsigned long const *s1,
-               unsigned long const *s2)
+void gf2x_mul3(mp_limb_t *t, mp_limb_t const *s1,
+               mp_limb_t const *s2)
 {
 #define SHL(x, r) _mm_slli_epi64((x), (r))
 #define SHR(x, r) _mm_srli_epi64((x), (r))
@@ -69,6 +69,9 @@ void gf2x_mul3(unsigned long *t, unsigned long const *s1,
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))
 #define XOREQ(lop, rop) lop = _mm_xor_si128((lop), (rop))
 #define PAND(lop, rop) _mm_and_si128((lop), (rop))
+
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
+    gf2x_static_assert(dummy2, sizeof(mp_limb_t) == 4);
 
     __m128i u;
     __m128i t0;

@@ -48,24 +48,24 @@ void usage_and_die(char **argv)
 }
 
 /* we are talking numbers of words here */
-void bench(int nwords, int dim, int quick, long supplied)
+void bench(mp_size_t nwords, int dim, int quick, long supplied)
 {
-    size_t n32bitwords = nwords;
-#if GF2X_WORDSIZE == 64
+    mp_size_t n32bitwords = nwords;
+#if GMP_LIMB_BITS == 64
     n32bitwords *= 2;
 #endif
 
     int d = quick ? 1 : dim;
 
-    unsigned long ** f = (unsigned long**) malloc(d*d*sizeof(unsigned long*));
-    unsigned long ** g = (unsigned long**) malloc(d*d*sizeof(unsigned long*));
-    unsigned long ** h = (unsigned long**) malloc(d*d*sizeof(unsigned long*));
+    mp_limb_t ** f = (mp_limb_t**) malloc(d*d*sizeof(mp_limb_t*));
+    mp_limb_t ** g = (mp_limb_t**) malloc(d*d*sizeof(mp_limb_t*));
+    mp_limb_t ** h = (mp_limb_t**) malloc(d*d*sizeof(mp_limb_t*));
 
     for(int i = 0 ; i < d ; i++)
         for(int j = 0 ; j < d ; j++) {
-            f[i*d+j] = (unsigned long *) malloc(nwords * sizeof(unsigned long));
-            g[i*d+j] = (unsigned long *) malloc(nwords * sizeof(unsigned long));
-            h[i*d+j] = (unsigned long *) malloc(2 * nwords * sizeof(unsigned long));
+            f[i*d+j] = (mp_limb_t *) malloc(nwords * sizeof(mp_limb_t));
+            g[i*d+j] = (mp_limb_t *) malloc(nwords * sizeof(mp_limb_t));
+            h[i*d+j] = (mp_limb_t *) malloc(2 * nwords * sizeof(mp_limb_t));
         }
 
     uint32_t start=0x32104567UL;
@@ -98,7 +98,7 @@ void bench(int nwords, int dim, int quick, long supplied)
 
     double mmul_ft = ((double) dim/d) * ((double) dim/d);
     double mmul_cv = ((double) dim/d) * ((double) dim/d) * ((double) dim/d);
-    printf("%d %f %f %f %f %ld\n",
+    printf("%ld %f %f %f %f %ld\n",
             nwords,
             quick ? NAN : ((double) time_total / rep),
             mmul_ft * time_dft / 2.0 / rep,

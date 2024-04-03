@@ -60,13 +60,13 @@ int time_ift;
 
 /* using the selected FFT engine, multiply two n by n matrices of
  * polynomials with Fl and Gl words in each entry, respectively */
-long ENGINE_mul(unsigned long ** H, unsigned long ** F, size_t Fl, unsigned long ** G, size_t Gl, int n)
+long ENGINE_mul(mp_limb_t ** H, mp_limb_t ** F, mp_size_t Fl, mp_limb_t ** G, mp_size_t Gl, int n)
 {
     int t;
     ENGINE_info_t order;
 
     t=cputime(); time_total -= t;
-    ENGINE_init(order, Fl * GF2X_WORDSIZE, Gl * GF2X_WORDSIZE);
+    ENGINE_init(order, Fl * GMP_LIMB_BITS, Gl * GMP_LIMB_BITS);
     ENGINE_adjust(order, GF2X_FFT_ADJUST_DEPTH, init_extra_arg);
     size_t sizes[3];
     ENGINE_get_alloc_sizes(order, sizes);
@@ -78,7 +78,7 @@ long ENGINE_mul(unsigned long ** H, unsigned long ** F, size_t Fl, unsigned long
     t=cputime(); time_dft -= t;
     for(int i = 0 ; i < n ; i++)
         for(int j = 0 ; j < n ; j++)
-            ENGINE_dft(order, ENGINE_get(order, f, i*n+j), F[i*n+j], Fl * GF2X_WORDSIZE, temp1);
+            ENGINE_dft(order, ENGINE_get(order, f, i*n+j), F[i*n+j], Fl * GMP_LIMB_BITS, temp1);
     t=cputime(); time_dft += t;
 
     ENGINE_ptr g = ENGINE_alloc(order, n*n);
@@ -86,7 +86,7 @@ long ENGINE_mul(unsigned long ** H, unsigned long ** F, size_t Fl, unsigned long
     t=cputime(); time_dft -= t;
     for(int i = 0 ; i < n ; i++)
         for(int j = 0 ; j < n ; j++)
-            ENGINE_dft(order, ENGINE_get(order, g, i*n+j), G[i*n+j], Gl * GF2X_WORDSIZE, temp1);
+            ENGINE_dft(order, ENGINE_get(order, g, i*n+j), G[i*n+j], Gl * GMP_LIMB_BITS, temp1);
     t=cputime(); time_dft += t;
 
     ENGINE_ptr h = ENGINE_alloc(order, n*n);
@@ -113,7 +113,7 @@ long ENGINE_mul(unsigned long ** H, unsigned long ** F, size_t Fl, unsigned long
     t=cputime(); time_ift -= t;
     for(int i = 0 ; i < n ; i++)
         for(int j = 0 ; j < n ; j++)
-            ENGINE_ift(order, H[i*n+j], (Fl+Gl) * GF2X_WORDSIZE - 1,  ENGINE_get(order, h, i*n+j), temp1);
+            ENGINE_ift(order, H[i*n+j], (Fl+Gl) * GMP_LIMB_BITS - 1,  ENGINE_get(order, h, i*n+j), temp1);
     t=cputime(); time_ift += t;
 
     long res = ENGINE_order(order);
@@ -129,7 +129,7 @@ long ENGINE_mul(unsigned long ** H, unsigned long ** F, size_t Fl, unsigned long
     return res;
 }
 
-void set_extra_arg_from_n32bitwords(size_t n32 GF2X_MAYBE_UNUSED, long supplied)
+void set_extra_arg_from_n32bitwords(mp_size_t n32 GF2X_MAYBE_UNUSED, long supplied)
 {
     if (supplied) {
         init_extra_arg = supplied;
@@ -138,7 +138,7 @@ void set_extra_arg_from_n32bitwords(size_t n32 GF2X_MAYBE_UNUSED, long supplied)
 #ifdef GF2X_MUL_FFT_TABLE
 #ifdef ENGINE_TERNARY
     int nwords = n32;
-#if GF2X_WORDSIZE == 64
+#if GMP_LIMB_BITS == 64
     nwords = nwords / 2 + (nwords & 1);
 #endif
     int64_t T_FFT_TAB[][2] = GF2X_MUL_FFT_TABLE;

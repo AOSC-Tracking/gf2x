@@ -36,11 +36,11 @@
 /* 1 call to mul4 and 2 calls to mul5, i.e., 35 multiplications with
    mul5clk_c */
 GF2X_STORAGE_CLASS_mul9
-void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul9 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
     /* specialized Karatsuba, RPB 20070520 */
     /* slightly faster on bogong than version with loops */
-    unsigned long aa[5], bb[5], ab[10], ab5, ab6, ab7, ab8, ab9;
+    mp_limb_t aa[5], bb[5], ab[10], ab5, ab6, ab7, ab8, ab9;
     gf2x_mul4 (c+10, a+5, b+5);
     gf2x_mul5 (c, a, b);
     aa[0] = a[0] ^ a[5];

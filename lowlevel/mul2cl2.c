@@ -35,7 +35,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -45,9 +45,10 @@
 
 /* Karatsuba with 3 multiplications */
 GF2X_STORAGE_CLASS_mul2
-void gf2x_mul2(unsigned long * t, unsigned long const * s1,
-        unsigned long const * s2)
+void gf2x_mul2(mp_limb_t * t, mp_limb_t const * s1,
+        mp_limb_t const * s2)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))
     __m128i ss1 = _mm_loadu_si128((__m128i *)s1);
     __m128i ss2 = _mm_loadu_si128((__m128i *)s2);

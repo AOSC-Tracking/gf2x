@@ -31,6 +31,8 @@ AM_CPPFLAGS = -I$(top_srcdir) -I$(top_builddir) -I$(top_srcdir)/fft
 TAR_OPTIONS = --hard-dereference
 export TAR_OPTIONS
 
+SUBDIRS=lowlevel src fft . tests doc
+
 lib_LTLIBRARIES=libgf2x.la
 noinst_LIBRARIES=libgf2x-local.a
 
@@ -42,10 +44,17 @@ endif
 # default value (which we intend to use, because this is the one that
 # gets shipped in the library) is available in gf2x-fft.h
 #
-libgf2x_la_SOURCES=gf2x.c toom.c toom128.c toom-gpl.c \
+libgf2x_la_SOURCES=gf2x.c toom.c toom-gpl.c \
 	fft/gf2x-fake-fft.c	\
 	fft/gf2x-ternary-fft.c	\
 	fft/gf2x-cantor-fft.c
+
+if WORDSIZE_IS_64
+if GF2X_SSE2_AVAILABLE
+libgf2x_la_SOURCES+=toom128.c
+endif
+endif
+
 libgf2x_la_CFLAGS=$(AM_CFLAGS) $(VH_FLAG)
 
 gf2x_includedir=$(includedir)/gf2x
@@ -56,7 +65,8 @@ gf2x_include_HEADERS=	\
 	fft/gf2x-cantor-fft.h	\
 	fft/gf2x-cantor-field-impl.h
 
-
+# This one is the same, but we willingly expose _ALL_ symbols of the ELF
+# file.
 libgf2x_local_a_SOURCES=$(libgf2x_la_SOURCES)
 libgf2x_local_a_CFLAGS=$(AM_CFLAGS)
 
@@ -91,9 +101,7 @@ libgf2x_la_LDFLAGS=-version-info @gf2x_lib_version@ -no-undefined
 check-local: all
 	:
 
-SUBDIRS=lowlevel src . fft tests doc
-
-DIST_SUBDIRS=lowlevel src . fft tests apps doc
+DIST_SUBDIRS=lowlevel src fft . tests apps doc
 
 DISTCLEANFILES=gf2x/gf2x-thresholds.h	\
 	       gf2x/gf2x_mul1.h		\

@@ -35,11 +35,11 @@
 
 /* Karatsuba-3 applied to chunks of size 3 */
 GF2X_STORAGE_CLASS_mul9
-void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul9 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[9], bb[9];
-  unsigned long p0[6], p1[6], p2[6];
-  unsigned long pp0[6], pp1[6], pp2[6];
+  mp_limb_t aa[9], bb[9];
+  mp_limb_t p0[6], p1[6], p2[6];
+  mp_limb_t pp0[6], pp1[6], pp2[6];
   aa[0] = a[3]^a[6];
   aa[1] = a[4]^a[7];
   aa[2] = a[5]^a[8];

@@ -14,23 +14,26 @@ library, version @value{VERSION}.
 Copyright 2007-2023 
 Richard Brent, Pierrick Gaudry, Emmanuel Thomé, Paul Zimmermann
 
-This program is free software; you can redistribute it and/or modify it
+This library is free software; you can redistribute it and/or modify it
 under the terms of either:
-- If the archive contains a file named toom-gpl.c (not a trivial
+@itemize @bullet
+@item If the archive contains a file named toom-gpl.c (not a trivial
 placeholder), the GNU General Public License as published by the Free
 Software Foundation; either version 3 of the License, or (at your
 option) any later version.
-- If the archive contains a file named toom-gpl.c which is a trivial
+
+@item If the archive contains a file named toom-gpl.c which is a trivial
 placeholder, the GNU Lesser General Public License as published by
 the Free Software Foundation; either version 2.1 of the License, or
 (at your option) any later version.
+@end itemize
 
-This program is distributed in the hope that it will be useful, but WITHOUT
+This library is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE.  See the license text for more details.
 
 You should have received a copy of the GNU General Public License as
-well as the GNU Lesser General Public License along with this program;
+well as the GNU Lesser General Public License along with this library;
 see the files COPYING and COPYING.LIB.  If not, write to the Free
 Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
 02110-1301, USA.
@@ -51,7 +54,7 @@ How to install and use the gf2x library, version @value{VERSION}.
 @finalout
 @setchapternewpage on
 
-@node Top, Copying, (dir), (dir)
+@node Top
 @top gf2x
 
 @insertcopying
@@ -71,7 +74,7 @@ How to install and use the gf2x library, version @value{VERSION}.
 * Function Index::
 @end menu
 
-@node Copying, Introduction to gf2x, Top, Top
+@node Copying
 @unnumbered gf2x Copying Conditions
 @cindex Copying conditions
 @cindex Conditions for copying gf2x
@@ -79,14 +82,17 @@ How to install and use the gf2x library, version @value{VERSION}.
 
 This library is free software; you can redistribute it and/or modify it
 under the terms of either:
-- If the archive contains a file named toom-gpl.c (not a trivial
+@itemize @bullet
+@item If the archive contains a file named toom-gpl.c (not a trivial
 placeholder), the GNU General Public License as published by the Free
 Software Foundation; either version 3 of the License, or (at your
 option) any later version.
-- If the archive contains a file named toom-gpl.c which is a trivial
+
+@item If the archive contains a file named toom-gpl.c which is a trivial
 placeholder, the GNU Lesser General Public License as published by
 the Free Software Foundation; either version 2.1 of the License, or
 (at your option) any later version.
+@end itemize
 
 This library is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
@@ -98,7 +104,7 @@ files @file{COPYING} and @file{COPYING.LIB}.  If not, write to the Free
 Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
 02110-1301, USA.
 
-@node Introduction to gf2x, Installing gf2x, Copying, Top
+@node Introduction to gf2x
 
 gf2x fulfills just one mission: multiplying polynomials over GF(2)[x],
 both small and large ones.
@@ -130,7 +136,7 @@ library, please see the Git repository page at
 
 @cindex Mailing lists
 There is a mailing list called @email{gf2x@@inria.fr}. Traffic is
-extremely low. See @ref{Reporting bugs} for information about reporting
+extremely small. See @ref{Reporting bugs} for information about reporting
 bugs.
 
 Being mostly a one-man project, gf2x is never complete. There is
@@ -138,17 +144,100 @@ significant room for improvement in multiple aspects of the library. See
 @ref{Helping out} if you're interested in participating in the
 development.
 
-@node Installing gf2x, Reporting bugs, Introduction to gf2x, Top
+@node Installing gf2x
 
 
 
-@node Reporting bugs, Data types, Installing gf2x, Top
-@node Data types, Multiplication, Reporting bugs, Top
-@node Multiplication, FFT interface, Data types, Top
-@node FFT interface, C++ interface, Multiplication, Top
-@node C++ interface, Low-level routines, FFT interface, Top
-@node Low-level routines, Helping out, C++ interface, Top
-@node Helping out, Function Index, Low-level routines, Top
+@node Reporting bugs
+
+The gf2x discussion mailing list can be reached at @email{gf2x@@inria.fr} ;
+the list info page is at @uref{https://sympa.inria.fr/sympa/info/gf2x}.
+
+Note that traffic on that mailing list is very small.
+
+It is also possible to post issues to the gitlab site, but please read
+this message first:
+@uref{https://sympa.inria.fr/sympa/arc/cado-nfs/2020-10/msg00006.html}.
+
+@node Data types
+
+A binary polynomial in gf2x is represented as an array of
+@code{unsigned long}. Following the Gnu MP terminology, we refer to each
+of these @code{unsigned long} as a @dfn{limb}.
+gf2x detects the number of bits @math{w} in an @code{unsigned
+long} (typically 32 or 64), and all of them are used.
+A @math{k}-limb array represents a
+polynomial of degree at most @math{kw-1}.
+
+Limbs are least significant first. In each limb, the least significant
+bit represents the least significant coefficient. For example, on a
+32-bit machine, the following data
+
+@example
+unsigned long poly[2] = @{ 0x80080001, 0x1 @};
+@end example
+
+represents the polynomial @math{1+x^19+x^31+x^32}.
+
+
+@node Multiplication
+
+@deftypefun void gf2x_mul(unsigned long * @var{c}, const unsigned long * @var{a}, unsigned long @var{an}, const unsigned long * @var{b}, unsigned long @var{bn})
+This is the key multiplication routine, the only one that really matters.
+@var{a} and @var{b} point to polynomials whose coefficients span @var{an}
+and @var{bn} machine words (unsigned longs).
+
+@var{c} must have enough room to hold @var{an}+@var{bn} words.
+
+The destination pointer @var{c} may alias either @var{a} or @var{b} (that
+is, one may have @code{@var{c}==@var{a}} or @code{@var{c}==@var{b}}), but any other kind of
+overlap is unsupported).
+
+Returns 0 on success, or a negative error code among the
+@code{GF2X_ERROR_*} codes above if an error occurred.
+@end deftypefun
+
+
+@itemize
+@item @code{gf2x_mul_pool_clear}
+@item @code{gf2x_mul_pool_init}
+@item @code{gf2x_mul_r}
+@item @code{gf2x_mul_toom}
+@item @code{gf2x_toomspace}
+@item @code{gf2x_lib_version_code}
+@item @code{gf2x_toom_gpl_status}
+@end itemize
+@node FFT interface
+@itemize
+@item @code{fft_info_t}
+@item @code{fft_add}
+@item @code{fft_addcompose}
+@item @code{fft_addcompose_n}
+@item @code{fft_alloc}
+@item @code{fft_check}
+@item @code{fft_compose}
+@item @code{fft_cpy}
+@item @code{fft_dft}
+@item @code{fft_free}
+@item @code{fft_get}
+@item @code{fft_get_const}
+@item @code{fft_ift}
+@item @code{fft_info_explain}
+@item @code{fft_info_get_alloc_sizes}
+@item @code{fft_info_init}
+@item @code{fft_info_init_mp}
+@item @code{fft_transform_size}
+@item @code{fft_zero}
+@end itemize
+
+@node C++ interface
+@itemize
+@item @code{fft_info}
+@end itemize
+
+@node Low-level routines
+
+@node Helping out
 
 fat binary
 
@@ -163,7 +252,7 @@ https://arxiv.org/abs/1708.09746
 https://github.com/fast-crypto-lab/bitpolymul
 
 
-@node Function Index, , Helping out, Top
+@node Function Index
 @unnumbered Function and Type Index
 @printindex fn
 

@@ -34,7 +34,7 @@
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
 
-#if GF2X_WORDSIZE != 64
+#if GMP_LIMB_BITS != 64
 #error "This code is for 64-bit only"
 #endif
 
@@ -46,8 +46,9 @@
  * as to remove the false dependency on pclmul, that would be nice.
  */
 static inline __m128i
-GF2X_FUNC(mul3cl_mul1) (unsigned long a, unsigned long b)
+GF2X_FUNC(mul3cl_mul1) (mp_limb_t a, mp_limb_t b)
 {
+    gf2x_static_assert(dummy, sizeof(mp_limb_t) == sizeof(unsigned long));
     __m128i aa = _gf2x_mm_setr_epi64(a, 0);
     __m128i bb = _gf2x_mm_setr_epi64(b, 0);
     return _mm_clmulepi64_si128(aa, bb, 0);
@@ -55,9 +56,9 @@ GF2X_FUNC(mul3cl_mul1) (unsigned long a, unsigned long b)
 
 /* uses the variant of Karatsuba with 6 multiplications */
 GF2X_STORAGE_CLASS_mul3
-void gf2x_mul3 (unsigned long *c, const unsigned long *a, const unsigned long *b)
+void gf2x_mul3 (mp_limb_t *c, const mp_limb_t *a, const mp_limb_t *b)
 {
-  unsigned long aa[3], bb[3];
+  mp_limb_t aa[3], bb[3];
   aa[0] = a[1]^a[2];
   aa[1] = a[0]^a[2];
   aa[2] = a[0]^a[1];
