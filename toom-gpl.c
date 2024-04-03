@@ -193,8 +193,8 @@ static unsigned long DivOnePlusX2(unsigned long * c, long n)
 /********************************************************************
  * Below this line, experimental code
  * (C) 2007 Marco Bodrato <optimaltoom@bodrato.it>
- * This code is released under the GPL 2.0 license, or any later version.
- * Modified by Paul Zimmermann, April 2007.
+ * This code is released under the GPL 3.0 license, or any later version.
+ * Modified by Paul Zimmermann, April 2007; by Marco Bodrato, March 2024.
  *
  * Reference: http://bodrato.it/papers/#WAIFI2007
  *
@@ -521,6 +521,28 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     W3[2 * k - 1] |= W3[2 * k] << (GF2X_WORDSIZE - 1);
     DivOnePlusX(W3, 2 * k);
 
+#if 1
+    // Use the same final steps used by the other functions
+    {
+      long j;
+
+      for (j = 0; j < k; j++)
+	{					// first slice
+	  unsigned long s = W4[j];
+	  W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+	  W4[j] = s ^ W3[j + k];
+	}
+      for (; j < 2*k; j++)
+	{					// Next k iterations
+	  unsigned long s;
+	  s = W2[j] ^ W3[j - k];		// Compute once, use twice
+	  W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+	  W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
+	}
+      for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
+	c[j+k] ^= W4[j];			// Using W4 here.
+    }
+#else
 /* W1 = W1 + W4 */
     Add(W1, W1, W4, 2 * r);
 
@@ -530,6 +552,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     Add4(W2, W1 + k, W2 + k, W3, k);
     Add3(W2 + k, W3, W3 + k, k);
     Add(W4, W4, W3 + k, k);
+#endif
 
 /* C == W4*x^4+ W3*x^3+ W2*x^2+ W1*x + W0 \\ check */
 
@@ -836,6 +859,24 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     ASSERT_DBG(s == 0);		// Division exact
     // Size(W3) := 2*rb + 2
 
+#if 1
+    // Use the same final steps used by the other functions
+  for (j = 0; j < k; j++)
+    {						// first slice
+      unsigned long s = W4[j];
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
+    }
+  for (; j < 2*k; j++)
+    {						// Next r iterations
+      unsigned long s;
+      s = W2[j] ^ W3[j - k];			// Compute once, use twice
+      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
+    }
+  for (long j = k; j < sc - 4 * k; j++)		// Last 2*r-k iterations
+    c[j+k] ^= W2[j+2*k] = W4[j];		// Using and copying W4 here.
+#else
 // W1 += W2 + W4 == c1                          // Size(W4) == 2*rb
 // W2 += W3      == c2                          //  <= Size(W1) == 2*k
     //  <= Size(W3) == 2*rb + 2
@@ -885,7 +926,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     // GF2X_MUL_TOOMU_THRESHOLD >= 6
     for (j = 0; j < 2 * rb + 2; j++)
 	c[j + 3 * k] ^= W3[j];
-
+#endif
 }
 
 /*
