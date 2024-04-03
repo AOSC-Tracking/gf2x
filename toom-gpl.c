@@ -1541,7 +1541,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   long r = n - 2*k;			// size of a2, b2
   long d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
   long kd = k - d;
-  long k2 = 2*(k+2);			// Size of 4 temporary arrays
+  long k2 = 2*(k+2);			// Size of W3, and W2
 
   const __m128i *a0 = a;		// Aliases for three parts of a
   const __m128i *a1 = a + k;
@@ -1553,20 +1553,20 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   __m128i *W0 = c;			// Overlap W0 (size 2*k) with c
   __m128i *W1 = stk;
   __m128i *W2 = c + 2*k;		// Overlap W2 with c + 2*k ...
-  __m128i *W3 = W1 + k2;
-  __m128i *W4 = W3 + k2;		// But not W4 as W2 too large
-  __m128i *W5 = W4 + k2;		// W5 is synonymous with W3 in
+  __m128i *W3 = W1 + 2*k;		// Size 2*k+4, but
+  __m128i *T4 = W3 + 2*k + 3;		// T4 overwrites parts of W3...
+  __m128i *W4 = W2 + 2*k;		// W4 overwrites parts of W2...
+  __m128i *W5 = W2 + k + 2;		// W5 is synonymous with W3 in
   					// Bodrato's mul-tc3.c
-  stk += 4*k2;	  			// 4 temporaries of size k2
+  stk += 5*k + 5;			// temporaries of size 2k (W1), 2k+3 (W3) and k+2 (T4)
 
   long j;
   __m128i s;
 
   // W0[0] = W4[0] = 0;
   __m128i zero = _mm_set_epi32 (0, 0, 0, 0);
-  W0[0] = W4[0] = zero;
   W0[1] = a1[0];
-  W4[1] = b1[0];				// No a2, b2 here
+  T4[1] = b1[0];				// No a2, b2 here
   W5[0] = a0[0] ^ a1[0] ^ a2[0];
   W2[0] = b0[0] ^ b1[0] ^ b2[0];
   W5[1] = a0[1] ^ a1[1] ^ a2[1];
@@ -1574,7 +1574,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   for (j = 2; j < r; j++)			// Next r-1 iterations
     {						// This is the usual case
     W0[j] = a1[j-1] ^ a2[j-2];		// Size(a1) = Size(b1) = k
-    W4[j] = b1[j-1] ^ b2[j-2];
+    T4[j] = b1[j-1] ^ b2[j-2];
     W5[j] = a0[j] ^ a1[j] ^ a2[j];		// Size(a2) = Size(b2) = r
     W2[j] = b0[j] ^ b1[j] ^ b2[j];
     }
@@ -1582,56 +1582,73 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   for (; j < k; j++)
     {
     W0[j] = a1[j-1] ^ a2[j-2];
-    W4[j] = b1[j-1] ^ b2[j-2];
+    T4[j] = b1[j-1] ^ b2[j-2];
     W5[j] = a0[j] ^ a1[j];
     W2[j] = b0[j] ^ b1[j];
     }
   W0[k] = a1[k-1] ^ ((k-2 < r) ? a2[k-2] : zero);
-  W4[k] = b1[k-1] ^ ((k-2 < r) ? b2[k-2] : zero);
+  T4[k] = b1[k-1] ^ ((k-2 < r) ? b2[k-2] : zero);
   W0[k+1] = (k-1 < r) ? a2[k-1] : zero;
-  W4[k+1] = (k-1 < r) ? b2[k-1] : zero;
+  T4[k+1] = (k-1 < r) ? b2[k-1] : zero;
 
   gf2x_mul_toom ((unsigned long*) W1, (unsigned long*) W2,
                  (unsigned long*) W5, 2 * k, (unsigned long*) stk);
 
-  for (j = 0; j < k; j++)			// First k iterations
+// W0[0] and T4[0] has not a value, jet, i.e. their value is zero.
+// We may set W0[0] = a0[0] and T4[0] = b0[0], we will do it later
+  for (j = 1; j < k; j++)			// First k-1 iterations
     {
       W5[j] ^= W0[j];
-      W2[j] ^= W4[j];
+      W2[j] ^= T4[j];
       W0[j] ^= a0[j];
-      W4[j] ^= b0[j];
+      T4[j] ^= b0[j];
     }
 
   for (; j < kd+2; j++)				// Last 2-d iterations
     {
-      W5[j] = W0[j];				// Size(W5) := kd+2
-      W2[j] = W4[j];				// Size(W2) := kd+2
+    W5[j] = W0[j];				// Size(W5) := kd+2
+    W2[j] = T4[j];				// Size(W2) := kd+2
     }
 
   gf2x_mul_toom ((unsigned long*) W3, (unsigned long*) W2,
           (unsigned long*) W5, 2 * (kd + 2), (unsigned long*) stk);
+  // When k==r, kd==k and {W3, 2*k+4} overwrites T4[0], but...
 
-  gf2x_mul_toom ((unsigned long*) W2, (unsigned long*) W0,
-          (unsigned long*) W4, 2 * (kd + 2), (unsigned long*) stk);
+// W0[0] and T4[0] has not a value, jet.
+  W0[0] = a0[0];
+  T4[0] = b0[0]; // overwrites W3[2*k+2] ... which is never used.
+// W2 = W0 * T4 == C(y)/y
+
+  gf2x_mul_toom ((unsigned long*) --W2, (unsigned long*) W0,
+          (unsigned long*) T4, 2 * (kd + 2), (unsigned long*) stk);
+
+// W0 = a0 * b0 == c0 == C(0/1) == C(0)
 
   gf2x_mul_toom ((unsigned long*) W0, (unsigned long*) a0,
           (unsigned long*) b0, 2 * k, (unsigned long*) stk);
 
+// W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
+
   gf2x_mul_toom ((unsigned long*) W4, (unsigned long*) a2,
           (unsigned long*) b2, 2 * r, (unsigned long*) stk);
 
-  for (j = 0; j < 2*k; j++)
+//  W2[0] was overwritten, but W0[0] has the same value
+  W3[0] ^= W0[0];
+
+  for (long j = 1; j < 2*k; j++)
     {						// First 2*k iterations
       W3[j] ^= W2[j];					// Size(W0) = 2*k
       W2[j] ^= W0[j];				// other sizes 2*kd + 4
     }
 
-  for (; j < 2*kd+4; j++)
-    W3[j] ^= W2[j];				// Last 4 - 2*d iterations
+    W3[2*k] ^= W2[2*k];				// Last iteration
 
-  for (j = 0; j < 2*kd + 3; j++)
-    W2[j] = W2[j+1] ^ W3[j];
-  W2[j] = W3[j];				// Size(W2) := 2*kd + 4
+// W2 = W2/y + W3
+// the product W2 was computed in --W2. here we compute W2/y:
+    ++W2;
+
+  for (long j = 0; j < 2*k; j++)
+    W2[j] ^= W3[j];
 
   for (j = 0, s = zero; j < 3; j++)
     {
@@ -1644,16 +1661,22 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     W2[j] = s;
     }
 
-  for (; j < 2*r+3; j++)
+  if (j < 2*k)			// Needed size is 2k, was 2r enough?
+    {
+      do
     {
     s ^= W2[j] ^ W4[j-3];			// next 3 are special
     W2[j] = s;
-    }
+    } while  (++j < 2*r+2);			// this loop computes 2
 
-  for (; j < 2*kd+4; j++)
-    {
-    s ^= W2[j]; 				// last (k-r-d) == 0 or 1
-    W2[j] = s;					// Size(W2) = 2*kd + 3
+      if (j < 2*k)
+	{
+	  s ^= W2[j] ^ W4[j-3];			// last special
+	  W2[j] = s;
+	  s ^= W2[++j];				// last (k-r-d) == 0 or 1
+	  W2[j] = s;				// Size(W2) = 2*k
+	}
+      //    ASSERT (j + 1 == 2*k);
     }
 
   for (long j = 0; j < 2*k; j++)
@@ -1663,45 +1686,27 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     W3[j] ^= s;					// Size(W3) = 2*kd + 4 > 2*k
     }
 
-  for (j = 0, s = zero; j < 2*kd + 3; j++)
+  for (j = 0, s = zero; j < 2*k; j++)
     {
     s ^= W3[j+1];
     W3[j] = s;
     }
-  W3[j] = zero;
 						//  <  Size(W2) == 2*kd + 4
-  for (j = 0; j < 2*r; j++)
-    {						// Usual case
-    s = W2[j];
-    W1[j] ^= s ^ W4[j];
-    W2[j]  = s ^ W3[j];
+  for (j = 0; j < k; j++)
+    {						// first slice
+      s = W2[j+2*k];				// W2[j+2*k] is W4[j]
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
     }
+
   for (; j < 2*k; j++)
-    {						// Next 2*(k-r) iterations
-    s = W2[j];
-    W1[j] ^= s;					// No W4[j] here
-    W2[j]  = s ^ W3[j];
+    {						// Next k iterations
+      s = W2[j] ^ W3[j - k];			// Compute once, use twice
+      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
     }
-  for (; j < 2*kd + 2; j++)
-    {						// Next 2*(1-d) iterations
-    s = W2[j];
-    W1[j] = s;					// Extending size of W1
-    W2[j] = s ^ W3[j];
-    }
-  for (; j < 2*kd + 4; j++)			// Last 2 iterations
-    W1[j] = W2[j];				// Size(W1) := 2*kd + 4
-                                                // Size(W2)  = 2*kd + 4
-  for (j = 0; j < 4 - 2*d; j++)			// 4 - 2*d words of W2
-    c[j+4*k] ^= W4[j];    			// overlap the W4 region
-
-  for (; j < 2*r; j++)				// Copy rest of W4
-    c[j+4*k] = W4[j];    			// Here c was undefined
-
-  for (long j = 0; j < 2*kd + 4; j++)
-    c[j+k] ^= W1[j];
-
-  for (long j = 0; j < 2*kd + 2; j++)
-    c[j+3*k] ^= W3[j];
+  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
+    c[j+k] ^= W4[j];				// Using W4 here.
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
