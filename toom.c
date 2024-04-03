@@ -211,6 +211,9 @@ void gf2x_mul_toom(unsigned long *c, const unsigned long *a,
     case GF2X_SELECT_TC3W:
 	gf2x_mul_tc3w(c, a, b, n, stk);
         return;
+    case GF2X_SELECT_TC3H:
+	gf2x_mul_tc3h(c, a, b, n, stk);
+        return;
     case GF2X_SELECT_TC4:
 	gf2x_mul_tc4(c, a, b, n, stk);
         return;

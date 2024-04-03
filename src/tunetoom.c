@@ -99,6 +99,7 @@
 #define MINI_GF2X_MUL_KARAX_THRESHOLD 	2
 #define MINI_GF2X_MUL_TOOM_THRESHOLD 	17
 #define MINI_GF2X_MUL_TOOMW_THRESHOLD	8
+#define MINI_GF2X_MUL_TOOMH_THRESHOLD	8
 #define MINI_GF2X_MUL_TOOM4_THRESHOLD	30
 #define MINI_GF2X_MUL_TOOMU_THRESHOLD	33
 #define MINI_GF2X_MUL_TC3X_THRESHOLD 	15
@@ -113,6 +114,7 @@ const char * gf2x_toom_select_string[] = {
     [GF2X_SELECT_TC3W] = "TC3W",
     [GF2X_SELECT_TC3X] = "TC3X",
     [GF2X_SELECT_TC4]  = "TC4",
+    [GF2X_SELECT_TC3H] = "TC3H",
 };
 
 const char * gf2x_utoom_select_string[] = {
@@ -124,7 +126,7 @@ void tunetoom(long tablesz)
 {
     long high, n;
     int k;
-    double T3[1], TK[1], TKX[1], TW[1], T3X[1], T4[1];
+    double T3[1], TK[1], TKX[1], TW[1], T3X[1], T4[1], TH[1];
     double mint;
     unsigned long *a, *b, *c, *d, *t;
 
@@ -155,11 +157,11 @@ void tunetoom(long tablesz)
     for (n = BESTMIN + 1; n <= high;) {
       if (count++ % 10 == 0)
 #ifdef HAVE_KARAX
-          printf ("     TC2      TC2X     TC3      TC3W     TC3X      TC4      best\n");
+          printf ("     TC2      TC2X     TC3      TC3W     TC3X      TC4      TC3H      best\n");
 #else
-          printf ("     TC2      TC3      TC3W     TC4      best\n");
+          printf ("     TC2      TC3      TC3W     TC4      TC3H      best\n");
 #endif
-	TK[0] = TKX[0] = T3[0] = TW[0] = T3X[0] = T4[0] = 0.0;
+	TK[0] = TKX[0] = T3[0] = TW[0] = T3X[0] = T4[0] = TH[0] = 0.0;
 	printf("%ld ", n);
 	fflush(stdout);
 	srandom(1);
@@ -192,6 +194,12 @@ void tunetoom(long tablesz)
             nb[GF2X_SELECT_TC3W] ++;
             S[GF2X_SELECT_TC3W] += log (TW[0]);
 	}
+	if (n >= MINI_GF2X_MUL_TOOMH_THRESHOLD) {
+	    TIME(TH[0], gf2x_mul_tc3h(d, a, b, n, t));
+	    check(a, n, b, n, "Kara", c, "TC3H", d);
+            nb[GF2X_SELECT_TC3H] ++;
+            S[GF2X_SELECT_TC3H] += log (TH[0]);
+	}
 #ifdef HAVE_KARAX
 	if (n >= MINI_GF2X_MUL_TC3X_THRESHOLD)
           {
@@ -208,10 +216,10 @@ void tunetoom(long tablesz)
             S[GF2X_SELECT_TC4] += log (T4[0]);
 	}
 #ifdef HAVE_KARAX
-	printf ("%1.2e %1.2e %1.2e %1.2e %1.2e %1.2e ",
-                TK[0], TKX[0], T3[0], TW[0], T3X[0], T4[0]);
+	printf ("%1.2e %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e ",
+                TK[0], TKX[0], T3[0], TW[0], T3X[0], T4[0], TH[0]);
 #else
-	printf ("%1.2e %1.2e %1.2e %1.2e ", TK[0], T3[0], TW[0], T4[0]);
+	printf ("%1.2e %1.2e %1.2e %1.2e %1.2e ", TK[0], T3[0], TW[0], T4[0], TH[0]);
 #endif
 	mint = TK[0];
 	k = GF2X_SELECT_KARA;
@@ -228,6 +236,10 @@ void tunetoom(long tablesz)
 	if ((TW[0] < mint) && (n >= MINI_GF2X_MUL_TOOMW_THRESHOLD)) {
 	    mint = TW[0];
 	    k = GF2X_SELECT_TC3W;
+	}
+	if ((TH[0] < mint) && (n >= MINI_GF2X_MUL_TOOMH_THRESHOLD)) {
+	    mint = TH[0];
+	    k = GF2X_SELECT_TC3H;
 	}
 #ifdef HAVE_KARAX
 	if ((T3X[0] < mint) && (n >= MINI_GF2X_MUL_TC3X_THRESHOLD)) {
@@ -249,20 +261,22 @@ void tunetoom(long tablesz)
           best_tab[n - 1] = k;
     }
 #ifdef HAVE_KARAX
-	printf ("avg %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e\n",
+	printf ("avg %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e\n",
                 exp (S[GF2X_SELECT_KARA] / nb[GF2X_SELECT_KARA]),
                 exp (S[GF2X_SELECT_KARAX] / nb[GF2X_SELECT_KARAX]),
                 exp (S[GF2X_SELECT_TC3] / nb[GF2X_SELECT_TC3]),
                 exp (S[GF2X_SELECT_TC3W] / nb[GF2X_SELECT_TC3W]),
                 exp (S[GF2X_SELECT_TC3X] / nb[GF2X_SELECT_TC3X]),
                 exp (S[GF2X_SELECT_TC4] / nb[GF2X_SELECT_TC4]),
+                exp (S[GF2X_SELECT_TC3H] / nb[GF2X_SELECT_TC3H]),
                 exp (S[255] / nb[255]));
 #else
-	printf ("avg %1.2e %1.2e %1.2e %1.2e %1.2e\n",
+	printf ("avg %1.2e %1.2e %1.2e %1.2e %1.2e %1.2e\n",
                 exp (S[GF2X_SELECT_KARA] / nb[GF2X_SELECT_KARA]),
                 exp (S[GF2X_SELECT_TC3] / nb[GF2X_SELECT_TC3]),
                 exp (S[GF2X_SELECT_TC3W] / nb[GF2X_SELECT_TC3W]),
                 exp (S[GF2X_SELECT_TC4] / nb[GF2X_SELECT_TC4]),
+                exp (S[GF2X_SELECT_TC3H] / nb[GF2X_SELECT_TC3H]),
                 exp (S[255] / nb[255]));
 #endif
 
