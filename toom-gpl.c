@@ -1564,6 +1564,337 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 }
 #endif
 
+/*
+ * Function gf2x_mul_tc3h
+ * (C) 2024 Marco Bodrato
+ * Based on Richard Brent's mul_tc3w
+ * This code is released under the GPL 3.0 license, or any later version.
+ *
+ * Based on Marco Bodrato's mul-tc3.c but with half-word aligned
+ * operations for a compromise, between overhead reduction, and
+ * size growt of operands for the recursive calls.
+ *
+ * Reference: http://bodrato.it/papers/#WAIFI2007
+ *
+ * "Towards Optimal Toom-Cook Multiplication for Univariate and
+ * Multivariate Polynomials in Characteristic 2 and 0." by Marco
+ * BODRATO; in C.Carlet and B.Sunar, editors, "WAIFI'07 proceedings",
+ * LNCS 4547, pp. 119-136. Springer, Madrid, Spain, June 21-22, 2007.
+ */
+
+/*
+  c must have space for 2n words and should not overlap the inputs.
+  stk must have space for sp(n) = gf2x_toomspace(n) words
+
+    sp(n) = (n lt 8) ? KarMem(n) : 6*ceil(n/3) + 2 + sp(ceil(n/3) + 1)
+
+  A simpler bound on the memory required is 4*n + 4 (equality at n = 10):
+
+  * this is true for n < 8
+    * for n >= 8:
+      sp(n) <= 6*ceil(n/3) + 2 + sp(ceil(n/3) + 1)
+            <= 6*ceil(n/3) + 2 + 4*(ceil(n/3) + 1) + 4 [induction]
+            <= 6 * (n/3 + 2/3) + 2 + 4 * (n/3 + 5/3) + 4
+            <= 10/3 * n + 38/3 + 4
+            = 4 * n + 4 - (2*n-38)/3
+
+      We first check by exhaustive search that for 8 <= n < 19 we have
+      sp(n) <= 4*n+4, and it follows by induction for n >= 19.
+*/
+
+#define MASK_HI ((~ (unsigned long) 0) << (GF2X_WORDSIZE >> 1))
+void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned long * b,
+	      long n, unsigned long * stk)
+{
+    long k = (n + 2) / 3;	// size of a0, a1, b0, b1
+    long r = n - 2 * k;		// size of a2, b2
+
+    const unsigned long *a0 = a;	// Aliases for three parts of a
+    const unsigned long *a1 = a + k;
+    const unsigned long *a2 = a + 2 * k;
+    const unsigned long *b0 = b;	// Ditto for b
+    const unsigned long *b1 = b + k;
+    const unsigned long *b2 = b + 2 * k;
+
+    long k2 = 2 * (k + 1);	// Size of temporary arrays
+
+    unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
+    unsigned long *W1 = stk;
+    unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
+    unsigned long *W3 = W1 + 2*k;
+    unsigned long *W4 = W3 + k2;	// But not W4 as W2 too large
+    unsigned long *W5 = W2 + k + 1 + (1^k&1);	// W5 is synonymous with W3 in
+    // Bodrato's mul-tc3.c, here it is the high half of {W2, k2}.
+    // + (1^k&1) is there to preserve parity in alignment, is it worth doing?
+    stk += k2 + 4*k;			// 1 temporary of size k2 (W3), 2 of size 2k
+
+    ASSERT_DBG (stk == W4 + 2*k);
+    long j;
+    unsigned long s;
+
+// In the comments y = x**w where w = wordlength/2 = NTL_BITS_PER_LONG/2
+// y can be thought of as a w-bit shift operator.
+// Bodrato's code corresponds to w = 1, which minimises the size of
+// the arguments in the recursive calls, but requires a lot of fiddly
+// bit-operations.  By choosing w = 16 or 32 we simplify the coding
+// and obtain opportunities for loop optimisation. Both methods have
+// the same asymptotic complexity O(n**(ln(5)/ln(3))) = O(n**1.464).
+
+// We try to combine loops as far as possible to reduce overheads and memory
+// references. This often means splitting a loop into the "usual" case and
+// "special" cases at the start or end, due to different size arrays etc.
+
+// In the comments " + " means addition in GF(2) and " ^ " means
+// exponentiation.
+
+// Evaluation phase                                Size is (max) size in words
+
+// W0 = a1*y + a2*y^2 == A(y) - a0 == A(1+y) - A(1)
+// W4 = b1*y + b2*y^2 == B(y) - b0 == B(1+y) - B(1)
+// W5 = a0 + a1 + a2 == A(1)
+// W2 = b0 + b1 + b2 == B(1)
+
+    W0[0] = a1[0] << (GF2X_WORDSIZE >> 1);
+    W4[0] = b1[0] << (GF2X_WORDSIZE >> 1);
+    for (j = 0; j < r; j++)	// Next r-1 iterations
+    {				// This is the usual case
+	W0[j + 1] = a2[j] ^
+	  (a1[j] >> (GF2X_WORDSIZE >> 1)) ^ (a1[j+1] << (GF2X_WORDSIZE >> 1));
+	// Size(a1) = Size(b1) = k
+	W4[j + 1] = b2[j] ^
+	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
+	W5[j] = a0[j] ^ a1[j] ^ a2[j];	// Size(a2) = Size(b2) = r
+	W2[j] = b0[j] ^ b1[j] ^ b2[j];
+    }
+    for (; j < k; j++)		// Last iterations for W5, W2
+    {
+	W0[j + 1] =
+	  (a1[j] >> (GF2X_WORDSIZE >> 1)) ^ (a1[j+1] << (GF2X_WORDSIZE >> 1));
+	// Size(a1) = Size(b1) = k
+	W4[j + 1] =
+	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
+	W5[j] = a0[j] ^ a1[j];	// Size(W5) := k
+	W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
+    }
+    W0[k] ^= a1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
+    W4[k] ^= b1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
+    ASSERT_DBG (k == r || W0[k] >> (GF2X_WORDSIZE >> 1) == 0);
+    ASSERT_DBG (k == r || W4[k] >> (GF2X_WORDSIZE >> 1) == 0);
+
+// Recursive calls mixed with further evaluation
+// There are 5 recursive calls with sizes at most k+1.
+// Thus it is necessary that n > 4 (but we assume that
+// Karatsuba's method or some other method will be used
+// for very small n, say n < GF2X_MUL_TOOMW_THRESHOLD).
+
+// W1 = W2 * W5 == C(1)
+
+    gf2x_mul_toom(W1, W2, W5, k, stk);	// Size(W1) := 2*k
+
+// W5 += W0 == A(1+y)                           // Size(W5) < Size(W0)
+// W2 += W4 == B(1+y)                           // Size(W2) < Size(W4)
+// W0 += a0 == A(y)                             // Size(W0) > Size(a0)
+// W4 += b0 == B(y)                             // Size(W4) > Size(b0)
+
+    ASSERT_DBG (W0[0] << (GF2X_WORDSIZE >> 1) == 0);
+    ASSERT_DBG (W4[0] << (GF2X_WORDSIZE >> 1) == 0);
+    for (long j = 0; j < k; j++)	// First k iterations
+    {
+	unsigned long u, v;
+	W5[j] ^= (u = W0[j]);
+	W2[j] ^= (v = W4[j]);
+	W0[j] = u ^ a0[j];
+	W4[j] = v ^ b0[j];
+    }
+
+    // Last iteration
+    W5[k] = W0[k];		// Size(W5) := k+1
+    W2[k] = W4[k];		// Size(W2) := k+1
+
+// W3 = W2 * W5 == C(1+y)
+
+// Output argument in recursive call must differ from inputs.
+// That is why we need both W3 and W5.
+
+// ASSERT ((kd+2) <= (n/3 + 2));                // Explaining the space bound
+
+    gf2x_mul_toom(W3, W2, W5, k + 1, stk);	// Size(W3) := 2*k + 2
+    ASSERT_DBG (k == r || W3[2*k+1] == 0);
+
+// W2 = W0 * W4 == C(y)
+
+    ASSERT_DBG ((a0[0] ^ W0[0]) << (GF2X_WORDSIZE >> 1) == 0);
+    ASSERT_DBG (W0[0] == (a0[0] ^ (a1[0] << (GF2X_WORDSIZE >> 1))));
+    gf2x_mul_toom(W2, W0, W4, k + 1, stk);	// Size(W2) := 2*k + 2
+    ASSERT_DBG (k == r || W2[2*k+1] == 0);
+
+// W0 = a0 * b0 == c0 == C(0/1) == C(0)
+
+    gf2x_mul_toom(W0, a0, b0, k, stk);	// Size(W0) := 2*k
+    ASSERT_DBG ((W2[0] ^ W0[0]) << (GF2X_WORDSIZE >> 1) == 0);
+    // so c[0..(2k-1)] defined
+// W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
+
+    gf2x_mul_toom(W4, a2, b2, r, stk);	// Size(W4) := 2*r
+
+// Interpolation phase
+
+// W3 += W2 == c1 + c2 + c3*(1 + y + y^2) + c4
+// W2 += W0 == C(y) + C(0)
+
+    for (long j = 0; j < 2 * k; j++) {	// First 2*k iterations
+	unsigned long s = W2[j];
+	W3[j] ^= s;		// Size(W0) = 2*k
+	W2[j] = s ^ W0[j];	// other sizes 2*kd + 4
+    }
+
+    W3[2*k] ^= W2[2*k];		// Last 1 iteration
+    ASSERT_DBG (k == r || W3[2*k] == 0);
+    ASSERT_DBG (W3[2*k+1] == W2[2*k+1]);
+
+    ASSERT_DBG (W2[0] << (GF2X_WORDSIZE >> 1) == 0);// Division should be exact
+
+// W2 = W2/y + W3
+
+    for (long j = 0; j < 2 * k; j++)
+      W2[j] = (W2[j + 1] << (GF2X_WORDSIZE >> 1)) ^ (W2[j] >> (GF2X_WORDSIZE >> 1)) ^ W3[j];
+
+// W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
+
+    s = W2[0] ^ W4[0];		// first 2 iterations special
+    W2[0] = s ^= s << (GF2X_WORDSIZE >> 1);
+    s = W2[1] ^ W4[1] ^ (s >> (GF2X_WORDSIZE >> 1));
+    W2[1] = s ^= (s ^ W4[0]) << (GF2X_WORDSIZE >> 1);
+    s ^= W4[0];		// s ^ W4[j - 2] inside the loop.
+    for (j = 2; j < 2 * r; j++) {	// next 2r-2 are usual case
+      /* s = W2[j] ^ W4[j] ^ ((s ^ W4[j - 2]) >> (GF2X_WORDSIZE >> 1)); */
+      /* W2[j] = s ^= (s ^ W4[j - 1]) << (GF2X_WORDSIZE >> 1); */
+      unsigned long t = W2[j] ^ W4[j];
+      s = (s >> (GF2X_WORDSIZE >> 1)) ^ (s & MASK_HI) ^ t ^
+	((t ^ W4[j - 1]) << (GF2X_WORDSIZE >> 1));
+      W2[j] = s;
+      s ^= W4[j - 1];
+    }
+
+  if (j < 2*k)			// Needed size is 2k, was 2r enough?
+    {	// 2 more iterations special
+      s = W2[j] ^ (s >> (GF2X_WORDSIZE >> 1));
+      W2[j] = s ^= (s ^ W4[j - 1]) << (GF2X_WORDSIZE >> 1);
+      ++j;
+      s = W2[j] ^ ((s ^ W4[j - 2]) >> (GF2X_WORDSIZE >> 1));
+      W2[j] = s ^= s << (GF2X_WORDSIZE >> 1);
+
+      for ( ; ++j < 2*k; )
+	{			// last 2
+	  s = W2[j] ^ (s >> (GF2X_WORDSIZE >> 1));
+	  W2[j] = s ^= s << (GF2X_WORDSIZE >> 1);
+	}
+    }
+  ASSERT_DBG (j == 2*k);
+
+// W1 += W0 == c1 + c2 + c3 + c4
+// W3 += W1 == c3*y*(1+y)
+
+    for (long j = 0; j < 2 * k; j++)
+      {
+	unsigned long s;
+	s = W0[j] ^ W1[j];
+	W1[j] = s;		// Size(W0) = Size(W1) = 2*k
+	W3[j] ^= s;		// Size(W3) = 2*kd + 4 > 2*k
+      }
+    ASSERT_DBG (W3[0] << (GF2X_WORDSIZE >> 1) == 0);
+    ASSERT_DBG (k < r + 2 || W3[2*k-1] == 0);
+
+// W3 = W3/(y + y^2) == c3
+
+    s = W3[0]; /* was s ^ W3[j] in the loop. */
+    for (long j = 0; ++j < 2 * k;)
+      {
+	/* s = (s ^ W3[j]) >> (GF2X_WORDSIZE >> 1); */
+	/* s ^= (s ^ W3[j+1]) << (GF2X_WORDSIZE >> 1); */
+	s = (s >> (GF2X_WORDSIZE >> 1)) ^ (s & MASK_HI) ^ (W3[j] << (GF2X_WORDSIZE >> 1));
+	W3[j-1] = s;
+	s ^= W3[j];
+      }
+    W3[2*k-1] = (s >> (GF2X_WORDSIZE >> 1)) ^ (s & MASK_HI) ^ (W3[2*k] << (GF2X_WORDSIZE >> 1));
+    ASSERT_DBG (k < r + 2 || W3[2*k-2] == 0);
+    ASSERT_DBG (k == r || W3[2*k-1] == 0);
+    ASSERT_DBG ((W3[2*k-1] ^ W3[2*k]) >> (GF2X_WORDSIZE >> 1) == 0);
+
+    // Size(W3) := 2*k (k+r, actually)
+
+// W1 += W2 + W4 == c1				// Size(W4) == 2*r
+// W2 += W3      == c2				//  <= Size(W3) == k+r
+						//  <= Size(W1) == 2*k
+						//  == Size(W2)
+
+#if 0
+  // All at once, in a single scan. Every word is read and written once.
+  // Too many registers needed?
+  for (j = k; j < 2*r; j++)
+    {						// Usual case
+      unsigned long t = W4[j-k];		// W2[j+k] is W4[j-k]
+      unsigned long s = W3[j];
+      W2[j+k] = t ^ s;				// hi W3+y*W4
+      unsigned long u = W2[j-k];
+      W2[j-2*k] ^= W1[j-k] ^ u ^ t;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      unsigned long v = W2[j] ^ W3[j - k];	// Compute once, use twice
+      W2[j]  = s ^ v;				// hi  (W2+W3)*y^2 + W3*y^3
+      unsigned long z = W4[j];
+      W2[j-k] = W1[j] ^ v ^ u ^ z;		// low (W2+W3)*y^2 + (W1+W2+W4)*y
+      W2[j+2*k] = z;				// copy hi W4
+    }
+  for (; j < 2*k; j++)
+    {						// Next 2*(k-r) iterations
+      unsigned long t = W4[j-k];		// W2[j+k] is W4[j-k]
+      unsigned long s = W3[j];
+      W2[j+k] = t ^ s;				// hi W3+y*W4
+      unsigned long u = W2[j-k];
+      W2[j-2*k] ^= W1[j-k] ^ u ^ t;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      unsigned long v = W2[j] ^ W3[j - k];	// Compute once, use twice
+      W2[j]  = s ^ v;				// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] = W1[j] ^ v ^ u;			// No W4[j] here
+    }
+#else
+  for (j = 0; j < k; j++)
+    {						// first slice
+      unsigned long s = W4[j];
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
+    }
+#if 0
+  for (; j < 2*r; j++)
+    {						// Usual case
+      unsigned long s;
+      s = W2[j] ^ W3[j - k];			// Compute once, use twice
+      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+      unsigned long t = W4[j];
+      W2[j-k] ^= W1[j] ^ s ^ t;			// low (W2+W3)*y^2 + (W1+W2+W4)*y
+      W2[j+2*k] = t;				// copy W4
+    }
+  for (; j < 2*k; j++)
+    {						// Next 2*(k-r) iterations
+      unsigned long s;
+      s = W2[j] ^ W3[j - k];			// Compute once, use twice
+      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;			// No W3[j], nor W4[j] here
+    }
+#else
+  // Even lower pressure on registers, with a third pass.
+  for (; j < 2*k; j++)
+    {						// Next r iterations
+      unsigned long s;
+      s = W2[j] ^ W3[j - k];			// Compute once, use twice
+      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
+    }
+  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
+    c[j+k] ^= W2[j+2*k] = W4[j];		// Using and copying W4 here.
+#endif
+#endif
+
+}
+
 #ifdef HAVE_KARAX
 #include <emmintrin.h>
 /* 128-bit variant, copied from gf2x_mul_tc3w, see the comments
