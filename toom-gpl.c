@@ -540,7 +540,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 	  W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
 	}
       for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-	c[j+k] ^= W4[j];			// Using W4 here.
+	c[j+k] ^= c[j+4*k];			// Using W4==c+4*k here.
     }
 #else
 /* W1 = W1 + W4 */
@@ -1556,7 +1556,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
       W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
     }
   for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= W4[j];				// Using W4 here.
+    c[j+k] ^= c[j+4*k];				// Using W4==c+4*k here.
 #endif
 #endif
 
@@ -1585,20 +1585,20 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   c must have space for 2n words and should not overlap the inputs.
   stk must have space for sp(n) = gf2x_toomspace(n) words
 
-    sp(n) = (n lt 8) ? KarMem(n) : 6*ceil(n/3) + 2 + sp(ceil(n/3) + 1)
+    sp(n) = (n lt 8) ? KarMem(n) : 2*n + 2 + sp(ceil(n/3) + 1)
 
-  A simpler bound on the memory required is 4*n + 4 (equality at n = 10):
+  A simpler bound on the memory required is 7*n/2 + 5 (equality at n=10, n=25):
 
   * this is true for n < 8
     * for n >= 8:
-      sp(n) <= 6*ceil(n/3) + 2 + sp(ceil(n/3) + 1)
-            <= 6*ceil(n/3) + 2 + 4*(ceil(n/3) + 1) + 4 [induction]
-            <= 6 * (n/3 + 2/3) + 2 + 4 * (n/3 + 5/3) + 4
-            <= 10/3 * n + 38/3 + 4
-            = 4 * n + 4 - (2*n-38)/3
+      sp(n) <= 2*n + 2 + sp(ceil(n/3) + 1)
+            <= 2*n + 2 + 4*(ceil(n/3) + 1) + 5 [induction]
+            <= 2 * n + 2 + 4 * (n/3 + 5/3) + 5
+            <= 20/6 * n + 52/6 + 5
+            = 7 * n / 2 + 5 - (n-52)/6
 
-      We first check by exhaustive search that for 8 <= n < 19 we have
-      sp(n) <= 4*n+4, and it follows by induction for n >= 19.
+      We first check by exhaustive search that for 8 <= n < 52 we have
+      sp(n) <= 7*n/2+5, and it follows by induction for n >= 52.
 */
 
 #define MASK_HI ((~ (unsigned long) 0) << (GF2X_WORDSIZE >> 1))
@@ -1625,9 +1625,9 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
     unsigned long *W5 = W2 + k + 1 + (1^k&1);	// W5 is synonymous with W3 in
     // Bodrato's mul-tc3.c, here it is the high half of {W2, k2}.
     // + (1^k&1) is there to preserve parity in alignment, is it worth doing?
-    stk += k2 + 4*k;			// 1 temporary of size k2 (W3), 2 of size 2k
+    stk += 2*n + 2;			// k2 (W3), 2k (W1), 2r (W4)
 
-    ASSERT_DBG (stk == W4 + 2*k);
+    ASSERT_DBG (stk == W4 + 2*r);
     long j;
     unsigned long s;
 
@@ -1832,7 +1832,7 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
   // Too many registers needed?
   for (j = k; j < 2*r; j++)
     {						// Usual case
-      unsigned long t = W4[j-k];		// W2[j+k] is W4[j-k]
+      unsigned long t = W4[j-k];
       unsigned long s = W3[j];
       W2[j+k] = t ^ s;				// hi W3+y*W4
       unsigned long u = W2[j-k];
@@ -1845,7 +1845,7 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
     }
   for (; j < 2*k; j++)
     {						// Next 2*(k-r) iterations
-      unsigned long t = W4[j-k];		// W2[j+k] is W4[j-k]
+      unsigned long t = W4[j-k];
       unsigned long s = W3[j];
       W2[j+k] = t ^ s;				// hi W3+y*W4
       unsigned long u = W2[j-k];
@@ -1888,7 +1888,7 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
       W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
     }
   for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= W2[j+2*k] = W4[j];		// Using and copying W4 here.
+    c[j+k] ^= c[j+4*k] = W4[j];			// Using and copying W4 here.
 #endif
 #endif
 
@@ -2079,7 +2079,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
       W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
     }
   for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= W4[j];				// Using W4 here.
+    c[j+k] ^= c[j+4*k];				// Using W4 here.
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
