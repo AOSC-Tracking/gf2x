@@ -31,6 +31,8 @@
 #include <limits.h>
 #include <string.h>
 
+// #define DEBUG
+
 /* from https://www.gnu.org/software/autoconf/manual/autoconf-2.60/html_node/Particular-Functions.html */
 #if HAVE_ALLOCA_H
 # include <alloca.h>
@@ -44,6 +46,9 @@
 #else
 # include <stddef.h>
 void *alloca (size_t);
+#endif
+#ifdef DEBUG
+#include <stdio.h>
 #endif
 
 #include "gf2x.h"
