@@ -597,7 +597,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
   stk must have space for sp(sa) = gf2x_toomuspace(sa) words, where
 
     sp(sa) = 2*sa + 32 + gf2x_toomspace(sa/4 + 4)
-          >= 4*(2*ceil(n/2) + 3) + gf2x_toomspace(floor(n/2) + 3)
+          >= 3*(2*ceil(n/2) + 2) + gf2x_toomspace(floor(n/2) + 3)
 
   and gf2x_toomspace(n) is the maximum space needed for the Toom-Cook routines
   KarMul, Toom3Mul, Toom3wMul, Toom4Mul.
@@ -617,7 +617,6 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     long n = (sa + 1) / 2;	// Assume sb == n == ceil(sa/2)
     long k = (n + 1) / 2;	// ceil(n/2)
-    long d = n & 1;		// d = odd(n) = 2k - n, n = 2k - d
     long rb = n - k;		// Size(b1) = k - d
     long ra = sa - 3 * k;	// Size(a3) = ra = k - 2d - odd(sa)
     long sc = sa + n;		// Size(c) = 6k - 3d - odd(sa)
@@ -634,12 +633,14 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
     unsigned long *W1 = stk;
     unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
-    unsigned long *W3 = W1 + k2;
+    unsigned long *W3 = W1 + 2*k;
     unsigned long *W4 = W3 + k2;	// But not W4 as W2 too large
-    unsigned long *W5 = W4 + k2;	// W5 is synonymous with W3 in
-    // Bodrato's paper
-    stk += 4 * k2;		// 4 temporaries of size k2
+    unsigned long *W5 = W2 + k + 3 + (1^k&1);	// W5 is synonymous with W3 in
+    // Bodrato's mul-tc3.c, here it is the high half of {W2, k2}.
+    // + (1^k&1) is there to preserve parity in alignment, is it worth doing?
+    stk += k2 + 2*n;		// k2 (W3), 2k (W1), 2rb (W4)
 
+    ASSERT_DBG(stk == W4 + 2*rb);
     unsigned long s, t;
     long j;
 
@@ -779,12 +780,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     if (ra < rb) {
 	for (j = 0; j < ra; j++)	// W5 := a3 padded to
-	    W5[j] = a3[j];	// size rb > ra
+	    W0[j] = a3[j];	// size rb > ra
 
 	for (; j < rb; j++)
-	    W5[j] = 0;		// Size(W5) := rb
+	    W0[j] = 0;		// Size(W5) := rb
 
-	gf2x_mul_toom(W4, W5, b1, rb, stk);	// Size(W4) := 2*rb
+	gf2x_mul_toom(W4, W0, b1, rb, stk);	// Size(W4) := 2*rb
     }
 
     else
@@ -807,16 +808,14 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	W2[j] = s ^ W0[j];	// other sizes 2*rb + 4
     }				// ignoring known zeros
 
-    for (; j < 2 * rb + 4; j++)
-	W3[j] ^= W2[j];		// Last 4 - 2*d iterations
+    W3[j] ^= W2[j];		// Last iteration
 
     ASSERT(W2[0] == 0);		// Division should be exact
 
 // W2 = W2/y + W3
 
-    for (j = 0; j < 2 * rb + 3; j++)
+    for (j = 0; j < 2 * k; j++)
 	W2[j] = W2[j + 1] ^ W3[j];
-    W2[j] = W3[j];		// Size(W2) := 2*rb + 4
 
 // W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
 
@@ -829,7 +828,8 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	W2[j] = s;
     }
 
-    for (; j < 2 * rb + 3; j++) {
+    ASSERT_DBG(2*k <= 2*rb + 3);
+    for (; j < 2 * k; j++) {
 	s ^= W2[j] ^ W4[j - 3];	// next 3 are special
 	W2[j] = s;
     }
@@ -851,13 +851,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 // W3 = W3/(y + y^2) == c3
 
-    for (j = 0, s = 0; j < 2 * rb + 3; j++) {
+    for (j = 0, s = 0; j < 2 * k; j++) {
 	s ^= W3[j + 1];
 	W3[j] = s;
     }
 // W3[j] = 0;
-    ASSERT_DBG(s == 0);		// Division exact
-    // Size(W3) := 2*rb + 2
+    // Size(W3) := k + rb
 
 #if 1
     // Use the same final steps used by the other functions
@@ -875,7 +874,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
       W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
     }
   for (long j = k; j < sc - 4 * k; j++)		// Last 2*r-k iterations
-    c[j+k] ^= W2[j+2*k] = W4[j];		// Using and copying W4 here.
+    c[j+k] ^= c[j+4*k] = W4[j];			// Using and copying W4 here.
 #else
 // W1 += W2 + W4 == c1                          // Size(W4) == 2*rb
 // W2 += W3      == c2                          //  <= Size(W1) == 2*k
