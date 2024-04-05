@@ -29,18 +29,23 @@
 #include <string.h>
 #include <inttypes.h>
 #include <unistd.h>
+#include <limits.h> // for ULONG_MAX
 
 #include "gf2x.h"
 #include "gf2x/gf2x-impl.h"
 #include "gf2x/gf2x_mul1.h"
 
-unsigned long longrand()
+static unsigned long longrand()
 {
-#if RAND_MAX < LONG_MAX
-    return rand() * ((long)RAND_MAX+1) + rand();
-#else
-    return rand();
-#endif
+  unsigned long a, b, c = (unsigned long) RAND_MAX + 1;
+  a = ULONG_MAX / RAND_MAX;
+  b = rand ();
+  while (a > 1)
+  {
+    b = b * c + rand ();
+    a = a / c;
+  }
+  return b;
 }
 
 /* check different gf2x_mul_toom variants */

@@ -36,7 +36,7 @@ check_addmul_SOURCES=check-addmul.c
 check_addmul_LDADD=$(top_builddir)/libgf2x.la
 
 SYNTHESIZED_TESTS =
-TESTS = check-addmul
+TESTS = check-addmul check-toom
 TEST_EXTENSIONS =
 
 EXTRA_DIST=test-tools.h check-and-bench-common.h
