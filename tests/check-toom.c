@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
 #include <inttypes.h>
 #include <unistd.h>
 
@@ -50,7 +51,7 @@ check_toom (long n)
   unsigned long *refcp = malloc ((2 * n) * sizeof (unsigned long));
   unsigned long *ap = malloc (n * sizeof (unsigned long));
   unsigned long *bp = malloc (n * sizeof (unsigned long));
-  unsigned long *stk = malloc (3 * (n + 2) * sizeof (unsigned long));
+  unsigned long *stk = malloc (gf2x_toomspace (n) * sizeof(unsigned long));
   long i;
 
   for (i = 0; i < n; i++)
@@ -59,13 +60,16 @@ check_toom (long n)
     bp[i] = longrand ();
   }
 
-  /* put initial noise into cp */
+  /* put initial noise into cp and refcp */
   for (i = 0; i < 2 * n; i++)
+  {
     cp[i] = longrand ();
+    refcp[i] = longrand ();
+  }
   gf2x_mul (refcp, ap, n, bp, n);
 
   /* using gf2x_mul_tc3 */
-  gf2x_mul_tc3 (refcp, ap, bp, n, stk);
+  gf2x_mul_tc3 (cp, ap, bp, n, stk);
 
   for (i = 0; i < 2 * n; i++)
     if (cp[i] != refcp[i])
@@ -73,16 +77,88 @@ check_toom (long n)
         fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3 differ\n");
         fprintf (stderr, "ap=");
         for (i = 0; i < n; i++)
-          fprintf (stderr, "%lu ",ap[i]);
-        fprintf (stderr, "bp=");
+          fprintf (stderr, "%lx ",ap[i]);
+        fprintf (stderr, "\nbp=");
         for (i = 0; i < n; i++)
-          fprintf (stderr, "%lu ", bp[i]);
-        fprintf (stderr, "gf2x_mul_basecase gives");
+          fprintf (stderr, "%lx ", bp[i]);
+        fprintf (stderr, "\ngf2x_mul_basecase gives");
         for (i = 0; i < 2 * n; i++)
-          fprintf (stderr, " %lu", refcp[i]);
+          fprintf (stderr, " %lx", refcp[i]);
         fprintf (stderr, "\ngf2x_mul_tc3 gives");
         for (i = 0; i < 2 * n; i++)
-          fprintf (stderr, " %lu", cp[i]);
+          fprintf (stderr, " %lx", cp[i]);
+        fprintf (stderr, "\n");
+        printf(" FAILED\n");
+        exit (1);
+      }
+
+  /* using gf2x_mul_tc3w */
+  gf2x_mul_tc3w (cp, ap, bp, n, stk);
+
+  for (i = 0; i < 2 * n; i++)
+    if (cp[i] != refcp[i])
+      {
+        fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3w differ\n");
+        fprintf (stderr, "ap=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ",ap[i]);
+        fprintf (stderr, "\nbp=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ", bp[i]);
+        fprintf (stderr, "\ngf2x_mul_basecase gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", refcp[i]);
+        fprintf (stderr, "\ngf2x_mul_tc3w gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", cp[i]);
+        fprintf (stderr, "\n");
+        printf(" FAILED\n");
+        exit (1);
+      }
+
+  /* using gf2x_mul_tc3h */
+  gf2x_mul_tc3h (cp, ap, bp, n, stk);
+
+  for (i = 0; i < 2 * n; i++)
+    if (cp[i] != refcp[i])
+      {
+        fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3h differ\n");
+        fprintf (stderr, "ap=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ",ap[i]);
+        fprintf (stderr, "\nbp=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ", bp[i]);
+        fprintf (stderr, "\ngf2x_mul_basecase gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", refcp[i]);
+        fprintf (stderr, "\ngf2x_mul_tc3h gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", cp[i]);
+        fprintf (stderr, "\n");
+        printf(" FAILED\n");
+        exit (1);
+      }
+
+  /* using gf2x_mul_tc3x */
+  gf2x_mul_tc3x (cp, ap, bp, n, stk);
+
+  for (i = 0; i < 2 * n; i++)
+    if (cp[i] != refcp[i])
+      {
+        fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3x differ\n");
+        fprintf (stderr, "ap=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ",ap[i]);
+        fprintf (stderr, "\nbp=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ", bp[i]);
+        fprintf (stderr, "\ngf2x_mul_basecase gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", refcp[i]);
+        fprintf (stderr, "\ngf2x_mul_tc3x gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", cp[i]);
         fprintf (stderr, "\n");
         printf(" FAILED\n");
         exit (1);
@@ -98,19 +174,28 @@ check_toom (long n)
 
 int main(int argc, char * argv[])
 {
+  int seed = 0;
+  if (argc > 2 && strcmp (argv[1], "-seed") == 0)
+  {
+    seed = atoi (argv[2]);
+    argc -= 2;
+    argv += 2;
+  }
+
     if (argc != 1) {
-        fprintf(stderr, "Usage: %s\n", argv[0]);
+        fprintf(stderr, "Usage: %s [-seed xxx]\n", argv[0]);
         exit(1);
     }
 
-    int seed = getpid ();
+    if (seed == 0)
+      seed = getpid ();
     printf ("Using random seed=%d\n", seed);
     srand (seed);
 
     int n;
     printf ("Checking different gf2x_mul_toom variants...");
     fflush(stdout);
-    for (n = 8; n <= 2048; n++)
+    for (n = 17; n <= 2048; n++)
       check_toom (n);
     printf ("ok\n");
 

@@ -388,6 +388,7 @@ quit;
   c must have space for 2n words.
   stk must have space for max( KarMem(n), 4k+2 + ToomMem(k+1))
   where k = ceil(n/3). 3(n+2) should be enough.
+  Requires n >= 17 (from condition k+3 <= 2*r).
  */
 
 void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
