@@ -678,16 +678,15 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     for (j = 0; j < ra; j++) {
 	W5[j] = a3[j] ^ a2[j] ^ a1[j] ^ a0[j];
-	W2[j] = b1[j] ^ b0[j];
     }
-
-    for (; j < rb; j++) {
-	W5[j] = a2[j] ^ a1[j] ^ a0[j];	// No a3[j] here
-	W2[j] = b1[j] ^ b0[j];
-    }
-
     for (; j < k; j++) {
 	W5[j] = a2[j] ^ a1[j] ^ a0[j];
+    }
+
+    for (j = 0; j < rb; j++) {
+	W2[j] = b1[j] ^ b0[j];
+    }
+    for (; j < k; j++) {
 	W2[j] = b0[j];		// No b1[j] here
     }
 
@@ -1648,30 +1647,39 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 // W2 = b0 + b1 + b2 == B(1)
 
     W0[0] = a1[0] << (GF2X_WORDSIZE >> 1);
-    W4[0] = b1[0] << (GF2X_WORDSIZE >> 1);
     for (j = 0; j < r; j++)	// Next r-1 iterations
     {				// This is the usual case
 	W0[j + 1] = a2[j] ^
 	  (a1[j] >> (GF2X_WORDSIZE >> 1)) ^ (a1[j+1] << (GF2X_WORDSIZE >> 1));
 	// Size(a1) = Size(b1) = k
-	W4[j + 1] = b2[j] ^
-	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
 	W5[j] = a0[j] ^ a1[j] ^ a2[j];	// Size(a2) = Size(b2) = r
-	W2[j] = b0[j] ^ b1[j] ^ b2[j];
     }
     for (; j < k; j++)		// Last iterations for W5, W2
     {
 	W0[j + 1] =
 	  (a1[j] >> (GF2X_WORDSIZE >> 1)) ^ (a1[j+1] << (GF2X_WORDSIZE >> 1));
 	// Size(a1) = Size(b1) = k
-	W4[j + 1] =
-	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
 	W5[j] = a0[j] ^ a1[j];	// Size(W5) := k
-	W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
     }
     W0[k] ^= a1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
-    W4[k] ^= b1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
     ASSERT_DBG (k == r || W0[k] >> (GF2X_WORDSIZE >> 1) == 0);
+
+    W4[0] = b1[0] << (GF2X_WORDSIZE >> 1);
+    for (j = 0; j < r; j++)	// Next r-1 iterations
+    {				// This is the usual case
+	// Size(a1) = Size(b1) = k
+	W4[j + 1] = b2[j] ^
+	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
+	W2[j] = b0[j] ^ b1[j] ^ b2[j];
+    }
+    for (; j < k; j++)		// Last iterations for W5, W2
+    {
+	// Size(a1) = Size(b1) = k
+	W4[j + 1] =
+	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
+	W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
+    }
+    W4[k] ^= b1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
     ASSERT_DBG (k == r || W4[k] >> (GF2X_WORDSIZE >> 1) == 0);
 
 // Recursive calls mixed with further evaluation
@@ -1687,18 +1695,21 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 // W4 += b0 == B(y)                             // Size(W4) > Size(b0)
 
     ASSERT_DBG (W0[0] << (GF2X_WORDSIZE >> 1) == 0);
+    for (long j = 0; j < k; j++)	// First k iterations
+    {
+	W5[j] ^= W0[j];
+	W0[j] ^= a0[j];
+    }
+    // Last iteration
+    W5[k] = W0[k];		// Size(W5) := k+1
+
     ASSERT_DBG (W4[0] << (GF2X_WORDSIZE >> 1) == 0);
     for (long j = 0; j < k; j++)	// First k iterations
     {
-	unsigned long u, v;
-	W5[j] ^= (u = W0[j]);
-	W2[j] ^= (v = W4[j]);
-	W0[j] = u ^ a0[j];
-	W4[j] = v ^ b0[j];
+	W2[j] ^= W4[j];
+	W4[j] ^= b0[j];
     }
-
     // Last iteration
-    W5[k] = W0[k];		// Size(W5) := k+1
     W2[k] = W4[k];		// Size(W2) := k+1
 
 // W3 = W2 * W5 == C(1+y)
