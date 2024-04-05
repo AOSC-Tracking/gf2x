@@ -960,7 +960,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     sp(n) = (n lt 8) ? KarMem(7) : 8*(n/3 + 3) + sp(n/3 + 2)
 
-  and  KarMem(7) = 19 is the space required by KarMul.
+  and  KarMem(7) = 19 is the maximal space required by KarMul.
 
   A simpler bound on the memory required is 5*n + 17 (equality at n = 19).
 */
@@ -1044,9 +1044,6 @@ void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned lo
 
 // Recursive calls mixed with further evaluation
 // There are 5 recursive calls with sizes at most k+2.
-// Thus it is necessary that n > 4 (but we assume that
-// Karatsuba's method or some other method will be used
-// for very small n, say n < GF2X_MUL_TOOMW_THRESHOLD).
 
 // W1 = W2 * W5 == C(1)
 
@@ -1076,8 +1073,6 @@ void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned lo
 
 // Output argument in recursive call must differ from inputs.
 // That is why we need both W3 and W5.
-
-// ASSERT ((kd+2) <= (n/3 + 2));                // Explaining the space bound
 
     gf2x_mul_toom(W3, W2, W5, kd + 2, stk);	// Size(W3) := 2*kd + 4
 
@@ -1230,7 +1225,7 @@ void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned lo
 
     sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 5 + sp(floor(n/3) + 2)
 
-  and  KarMem(7) = 21 is the space required by KarMul.
+  and  KarMem(7) = 21 is the maximal space required by KarMul.
 
   A simpler bound on the memory required is 3*n + 18 (equality at n = 25):
 
@@ -1332,9 +1327,6 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 
 // Recursive calls mixed with further evaluation
 // There are 5 recursive calls with sizes at most k+2.
-// Thus it is necessary that n > 4 (but we assume that
-// Karatsuba's method or some other method will be used
-// for very small n, say n < GF2X_MUL_TOOMW_THRESHOLD).
 
 // W1 = W2 * W5	== C(1)
 
@@ -1345,7 +1337,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // W0 += a0 == A(y)				// Size(W0) > Size(a0)
 // T4 += b0 == B(y)				// Size(T4) > Size(b0)
 
-// W0[0] and T4[0] has not a value, jet, i.e. their value is zero.
+// W0[0] and T4[0] has not a value, yet, i.e. their value is zero.
 // We may set W0[0] = a0[0] and T4[0] = b0[0], we will do it later
   for (j = 1; j < k; j++)			// First k-1 iterations
     {
@@ -1367,14 +1359,12 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // Output argument in recursive call must differ from inputs.
 // That is why we need both W3 and W5.
 
-// ASSERT ((kd+2) <= (n/3 + 2));		// Explaining the space bound
-
   gf2x_mul_toom (W3, W2, W5, kd+2, stk);			// Size(W3) := 2*kd + 4
   // When k==r, kd==k and {W3, 2*k+4} overwrites T4[0], but...
 
-// W0[0] and T4[0] has not a value, jet.
+// W0[0] and T4[0] has not a value, yet.
   W0[0] = a0[0];
-  T4[0] = b0[0]; // overwrites W3[2*k+2] ... which is never used.
+  T4[0] = b0[0]; // overwrites W3[2*k+3] ... which is never used.
 // W2 = W0 * T4 == C(y)/y
 
   gf2x_mul_toom (--W2, W0, T4, kd+2, stk);			// Size(W2) := 2*kd + 4
@@ -1417,8 +1407,6 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 
     W3[2*k] ^= W2[2*k];				// Last iteration
     ASSERT_DBG((k <= r + 1) || W3[2*k] == 0);	// Size(W3) == k+r+2
-
-  //  ASSERT (kd != d || (W3[j] == W2[j] && W3[j+1] == W2[j+1]));
 
 // W2 = W2/y + W3
 // the product W2 was computed in --W2. here we compute W2/y:
@@ -1577,7 +1565,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
  *
  * Based on Marco Bodrato's mul-tc3.c but with half-word aligned
  * operations for a compromise, between overhead reduction, and
- * size growt of operands for the recursive calls.
+ * size growth of operands for the recursive calls.
  *
  * Reference: http://bodrato.it/papers/#WAIFI2007
  *
@@ -1688,9 +1676,6 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 
 // Recursive calls mixed with further evaluation
 // There are 5 recursive calls with sizes at most k+1.
-// Thus it is necessary that n > 4 (but we assume that
-// Karatsuba's method or some other method will be used
-// for very small n, say n < GF2X_MUL_TOOMW_THRESHOLD).
 
 // W1 = W2 * W5 == C(1)
 
@@ -1720,8 +1705,6 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 
 // Output argument in recursive call must differ from inputs.
 // That is why we need both W3 and W5.
-
-// ASSERT ((kd+2) <= (n/3 + 2));                // Explaining the space bound
 
     gf2x_mul_toom(W3, W2, W5, k + 1, stk);	// Size(W3) := 2*k + 2
     ASSERT_DBG (k == r || W3[2*k+1] == 0);
@@ -1973,7 +1956,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   gf2x_mul_toom ((unsigned long*) W1, (unsigned long*) W2,
                  (unsigned long*) W5, 2 * k, (unsigned long*) stk);
 
-// W0[0] and T4[0] has not a value, jet, i.e. their value is zero.
+// W0[0] and T4[0] has not a value, yet, i.e. their value is zero.
 // We may set W0[0] = a0[0] and T4[0] = b0[0], we will do it later
   for (j = 1; j < k; j++)			// First k-1 iterations
     {
@@ -1993,7 +1976,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
           (unsigned long*) W5, 2 * (kd + 2), (unsigned long*) stk);
   // When k==r, kd==k and {W3, 2*k+4} overwrites T4[0], but...
 
-// W0[0] and T4[0] has not a value, jet.
+// W0[0] and T4[0] has not a value, yet.
   W0[0] = a0[0];
   T4[0] = b0[0]; // overwrites W3[2*k+2] ... which is never used.
 // W2 = W0 * T4 == C(y)/y
