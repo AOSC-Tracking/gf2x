@@ -43,9 +43,11 @@ EXTRA_DIST=test-tools.h check-and-bench-common.h
 
 ############# mul checks
 
-check_PROGRAMS += check-mul
+check_PROGRAMS += check-mul check-toom
 check_mul_SOURCES=check-mul.c test-tools.c
+check_toom_SOURCES=check-toom.c
 check_mul_LDADD=$(top_builddir)/libgf2x.la
+check_toom_LDADD=$(top_builddir)/libgf2x.la
 SYNTHESIZED_TESTS += \
         check_1_1_1_819ea234.mul                \
         check_2_2_1_928e7e94.mul                \
