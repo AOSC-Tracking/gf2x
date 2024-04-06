@@ -1270,6 +1270,8 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   unsigned long *W4 = W2 + 2*k;		// W4 overwrites parts of W2...
   unsigned long *W5 = W2 + k + 2;	// W5 is synonymous with W3 in
                                         // Bodrato's mul-tc3.c
+  /* For W5 we need a size of kd+2, so we need that 2*k + k+2 + kd+2 <= 2*n = 2(2k+r)
+   * i.e. 4-d <= 2r, n >= 8. */
   stk += 5*k + 5;			// temporaries of size 2k (W1), 2k+3 (W3) and k+2 (T4)
 
   long j;
@@ -1585,13 +1587,21 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   * this is true for n < 8
     * for n >= 8:
       sp(n) <= 2*n + 2 + sp(ceil(n/3) + 1)
-            <= 2*n + 2 + 4*(ceil(n/3) + 1) + 5 [induction]
-            <= 2 * n + 2 + 4 * (n/3 + 5/3) + 5
-            <= 20/6 * n + 52/6 + 5
-            = 7 * n / 2 + 5 - (n-52)/6
+            <= 2*n + 2 + 7*(ceil(n/3) + 1)/2 + 5 [induction]
+            <= 2 * n + 2 + 7 * (n/6 + 5/6) + 5
+            <= 19/6 * n + 77/6 + 5
+            = 7 * n / 2 + 5 - (2*n-77)/6
 
-      We first check by exhaustive search that for 8 <= n < 52 we have
-      sp(n) <= 7*n/2+5, and it follows by induction for n >= 52.
+      We first check by exhaustive search that for 8 <= n < 39 we have
+      sp(n) <= 7*n/2+5, and it follows by induction for n >= 39.
+
+      Another possible approach is to consider a tight sp(n) = 3*n + c.
+      2*n+2 are used here, n+c-2 are left for a call with size n/3.
+      So that the recursive call still have a space of size 3*(n/3)+c2.
+      With a slightly smaller constant c2. Theoretically, c should
+      not be a constant, but O(log(n)/log(3)), because we'd need to
+      count the possible levels of recusion. In fact, the number of
+      levels is bounded by the maximal and minimal sizes.
 */
 
 #define MASK_HI ((~ (unsigned long) 0) << (GF2X_WORDSIZE >> 1))
@@ -1618,6 +1628,11 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
     unsigned long *W5 = W2 + k + 1 + (1^k&1);	// W5 is synonymous with W3 in
     // Bodrato's mul-tc3.c, here it is the high half of {W2, k2}.
     // + (1^k&1) is there to preserve parity in alignment, is it worth doing?
+    /* For W5 we need a size of k+1, so we need that 2*k + k+2 + k+1 <= 2*n = 2(2k+r)
+     * i.e. 3 < 2r; n >= 8 is OK.
+     * Later in the code we also assume k < 2r, n >= 8 is OK. */
+    ASSERT_DBG (3 <= 2 * r);
+
     stk += 2*n + 2;			// k2 (W3), 2k (W1), 2r (W4)
 
     ASSERT_DBG (stk == W4 + 2*r);
@@ -1855,6 +1870,7 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
       W2[j-k] = W1[j] ^ v ^ u;			// No W4[j] here
     }
 #else
+  ASSERT_DBG (k <= 2 * r);
   for (j = 0; j < k; j++)
     {						// first slice
       unsigned long s = W4[j];
