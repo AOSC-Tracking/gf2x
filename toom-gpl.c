@@ -1912,6 +1912,7 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 
 #ifdef HAVE_KARAX
 #include <emmintrin.h>
+#include <tmmintrin.h>
 /* 128-bit variant, copied from gf2x_mul_tc3w, see the comments
    in gf2x_mul_tc3w.
    Assume all parameters are 128-bit aligned.
@@ -2154,6 +2155,282 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
             cc ++;
         }
       gf2x_mul_tc3x_internal ((__m128i*) cc, (__m128i*) aa,
+                              (__m128i*) bb, n >> 1, (__m128i*) stk);
+      if (cc != c)
+        memcpy (c, cc, 2 * n * sizeof(unsigned long));
+    }
+}
+
+static void
+gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
+			long n, __m128i * stk)
+{
+  assert ((((uintptr_t) c) % 16) == 0);
+  assert ((((uintptr_t) a) % 16) == 0);
+  assert ((((uintptr_t) b) % 16) == 0);
+  assert ((((uintptr_t) stk) % 16) == 0);
+
+  long k = (n + 2) / 3;
+  long r = n - 2 * k;
+
+  const __m128i *a0 = a;
+  const __m128i *a1 = a + k;
+  const __m128i *a2 = a + 2 * k;
+  const __m128i *b0 = b;
+  const __m128i *b1 = b + k;
+  const __m128i *b2 = b + 2 * k;
+
+  long k2 = 2 * (k + 1);
+
+  __m128i *W0 = c;
+  __m128i *W1 = stk;
+  __m128i *W2 = c + 2 * k;
+  __m128i *W3 = W1 + 2*k;
+  __m128i *W4 = W3 + k2;
+  __m128i *W5 = W2 + k + 1;
+
+  ASSERT_DBG (3 <= 2 * r);
+
+  stk += 2*n + 2;			// k2 (W3), 2k (W1), 2r (W4)
+
+  ASSERT_DBG (stk == W4 + 2*r);
+  long j;
+  __m128i s;
+
+// Evaluation phase                                Size is (max) size in words
+
+  __m128i zero = _mm_set_epi32 (0, 0, 0, 0);
+  __m128i mask_hi = _mm_set_epi32 (0xffffffff, 0xffffffff, 0, 0);
+
+  W0[0] = _mm_alignr_epi8(a1[0], zero, 8);
+  for (j = 0; j < r; j++)	// Next r-1 iterations
+    {				// This is the usual case
+      W0[j + 1] = a2[j] ^ _mm_alignr_epi8(a1[j+1], a1[j], 8);
+      // Size(a1) = Size(b1) = k
+      W5[j] = a0[j] ^ a1[j] ^ a2[j];	// Size(a2) = Size(b2) = r
+    }
+  for (; j < k; j++)		// Last iterations for W5, W2
+    {
+      W0[j + 1] = _mm_alignr_epi8(a1[j+1], a1[j], 8);
+      // Size(a1) = Size(b1) = k
+      W5[j] = a0[j] ^ a1[j];	// Size(W5) := k
+    }
+  W0[k] ^= _mm_alignr_epi8(a1[k], zero, 8);	// In case r == k
+
+  W4[0] = _mm_alignr_epi8(b1[0], zero, 8);
+  for (j = 0; j < r; j++)	// Next r-1 iterations
+    {				// This is the usual case
+      W4[j + 1] = b2[j] ^ _mm_alignr_epi8(b1[j+1], b1[j], 8);
+      W2[j] = b0[j] ^ b1[j] ^ b2[j];
+    }
+  for (; j < k; j++)		// Last iterations for W5, W2
+    {
+      W4[j + 1] = _mm_alignr_epi8(b1[j+1], b1[j], 8);
+      W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
+    }
+  W4[k] ^= _mm_alignr_epi8(b1[k], zero, 8);	// In case r == k
+
+// Recursive calls mixed with further evaluation
+// There are 5 recursive calls with sizes at most k+1.
+
+// W1 = W2 * W5 == C(1)
+
+  gf2x_mul_toom ((unsigned long*) W1, (unsigned long*) W2,
+                 (unsigned long*) W5, 2 * k, (unsigned long*) stk);
+
+// W5 += W0 == A(1+y)                           // Size(W5) < Size(W0)
+// W2 += W4 == B(1+y)                           // Size(W2) < Size(W4)
+// W0 += a0 == A(y)                             // Size(W0) > Size(a0)
+// W4 += b0 == B(y)                             // Size(W4) > Size(b0)
+
+  for (long j = 0; j < k; j++)	// First k iterations
+    {
+      W5[j] ^= W0[j];
+      W0[j] ^= a0[j];
+    }
+    // Last iteration
+  W5[k] = W0[k];		// Size(W5) := k+1
+
+  for (long j = 0; j < k; j++)	// First k iterations
+    {
+      W2[j] ^= W4[j];
+      W4[j] ^= b0[j];
+    }
+    // Last iteration
+  W2[k] = W4[k];		// Size(W2) := k+1
+
+// W3 = W2 * W5 == C(1+y)
+
+// Output argument in recursive call must differ from inputs.
+// That is why we need both W3 and W5.
+
+  gf2x_mul_toom ((unsigned long*) W3, (unsigned long*) W2,
+          (unsigned long*) W5, 2 * (k + 1), (unsigned long*) stk);
+
+// W2 = W0 * W4 == C(y)
+
+  gf2x_mul_toom ((unsigned long*) W2, (unsigned long*) W0,
+          (unsigned long*) W4, 2 * (k + 1), (unsigned long*) stk);
+
+// W0 = a0 * b0 == c0 == C(0/1) == C(0)
+
+  gf2x_mul_toom ((unsigned long*) W0, (unsigned long*) a0,
+          (unsigned long*) b0, 2 * k, (unsigned long*) stk);
+// W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
+
+  gf2x_mul_toom ((unsigned long*) W4, (unsigned long*) a2,
+          (unsigned long*) b2, 2 * r, (unsigned long*) stk);
+
+// Interpolation phase
+
+// W3 += W2 == c1 + c2 + c3*(1 + y + y^2) + c4
+// W2 += W0 == C(y) + C(0)
+
+  for (long j = 0; j < 2 * k; j++) {	// First 2*k iterations
+    W3[j] ^= W2[j];		// Size(W0) = 2*k
+    W2[j] ^= W0[j];		// other sizes 2*kd + 4
+  }
+
+  W3[2*k] ^= W2[2*k];		// Last 1 iteration
+
+// W2 = W2/y + W3
+
+  for (long j = 0; j < 2 * k; j++)
+    W2[j] = W3[j] ^ _mm_alignr_epi8(W2[j+1], W2[j], 8);
+
+// W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
+
+  s = W2[0] ^ W4[0];		// first 2 iterations special
+  W2[0] = s ^= _mm_alignr_epi8(s, zero, 8);
+  s = W2[1] ^ W4[1] ^ _mm_alignr_epi8(zero, s, 8);
+  W2[1] = s ^= _mm_alignr_epi8(s ^ W4[0], zero, 8);
+  s ^= W4[0];			// s ^ W4[j - 2] inside the loop.
+  for (j = 2; j < 2 * r; j++) {	// next 2r-2 are usual case
+    __m128i t = W2[j] ^ W4[j];
+    s = (s & mask_hi) ^ t ^
+      _mm_alignr_epi8(t ^ W4[j - 1], s, 8);
+    W2[j] = s;
+    s ^= W4[j - 1];
+  }
+
+  if (j < 2*k)			// Needed size is 2k, was 2r enough?
+    {	// 2 more iterations special
+      s = W2[j] ^ _mm_alignr_epi8(zero, s, 8);
+      W2[j] = s ^= _mm_alignr_epi8(s ^ W4[j - 1], zero, 8);
+      ++j;
+      s = W2[j] ^ _mm_alignr_epi8(zero, s ^ W4[j - 2], 8);
+      W2[j] = s ^= _mm_alignr_epi8(s, zero, 8);
+
+      for ( ; ++j < 2*k; )
+	{			// last 2
+	  s = W2[j] ^ _mm_alignr_epi8(zero, s, 8);
+	  W2[j] = s ^= _mm_alignr_epi8(s, zero, 8);
+	}
+    }
+  ASSERT_DBG (j == 2*k);
+
+// W1 += W0 == c1 + c2 + c3 + c4
+// W3 += W1 == c3*y*(1+y)
+
+  for (long j = 0; j < 2 * k; j++)
+    {
+      W1[j] ^= W0[j];		// Size(W0) = Size(W1) = 2*k
+      W3[j] ^= W1[j];		// Size(W3) = 2*kd + 4 > 2*k
+    }
+
+// W3 = W3/(y + y^2) == c3
+
+  s = W3[0]; /* was s ^ W3[j] in the loop. */
+  for (long j = 0; ++j < 2 * k;)
+    {
+      /* s = (s ^ W3[j]) >> 64; */
+      /* s ^= (s ^ W3[j+1]) << 64; */
+      s = (s & mask_hi) ^ _mm_alignr_epi8(W3[j], s, 8);
+      W3[j-1] = s;
+      s ^= W3[j];
+    }
+  W3[2*k-1] = (s & mask_hi) ^ _mm_alignr_epi8(W3[2*k], s, 8);
+
+  // Size(W3) := 2*k (k+r, actually)
+
+// W1 += W2 + W4 == c1				// Size(W4) == 2*r
+// W2 += W3      == c2				//  <= Size(W3) == k+r
+						//  <= Size(W1) == 2*k
+						//  == Size(W2)
+  ASSERT_DBG (k <= 2 * r);
+  for (j = 0; j < k; j++)
+    {						// first slice
+      s = W4[j];
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
+    }
+
+  for (; j < 2*k; j++)
+    {						// Next r iterations
+      s = W2[j] ^ W3[j - k];			// Compute once, use twice
+      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
+    }
+  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
+    c[j+k] ^= c[j+4*k] = W4[j];			// Using and copying W4 here.
+}
+
+/* wrapper for gf2x_mul_tc3hx_internal */
+void
+gf2x_mul_tc3hx (unsigned long *c, const unsigned long *a,
+               const unsigned long *b, long n, unsigned long *stk)
+{
+  unsigned long *cc, *aa, *bb;
+
+  /* ensure stk is 128-bit aligned */
+  if ((uintptr_t) stk % 16)
+    stk ++;
+
+  if (n & 1) /* n is odd */
+    {
+      aa = alloca ((4 * n + 5) * sizeof (unsigned long));
+      if (((uintptr_t) aa) % 16)
+        aa ++;
+      /* now aa is 128-bit aligned */
+      memcpy (aa, a, n * sizeof(unsigned long));
+      aa[n] = 0;
+      bb = aa + n + 1;
+      memcpy (bb, b, n * sizeof(unsigned long));
+      bb[n] = 0;
+      cc = bb + n + 1;
+      gf2x_mul_tc3hx_internal ((__m128i*) cc, (__m128i*) aa,
+                              (__m128i*) bb, (n + 1) >> 1, (__m128i*) stk);
+      memcpy (c, cc, 2 * n * sizeof(unsigned long));
+    }
+  else /* n is even */
+    {
+      if (((uintptr_t) a % 16) == 0)
+        aa = (unsigned long*) a;
+      else
+        {
+          aa = alloca ((n + 1) * sizeof (unsigned long));
+          if (((uintptr_t) aa) % 16)
+            aa ++;
+          memcpy (aa, a, n * sizeof(unsigned long));
+        }
+      if (((uintptr_t) b % 16) == 0)
+        bb = (unsigned long*) b;
+      else
+        {
+          bb = alloca ((n + 1) * sizeof (unsigned long));
+          if ((uintptr_t) bb % 16)
+            bb ++;
+          memcpy (bb, b, n * sizeof(unsigned long));
+        }
+      if (((uintptr_t) c % 16) == 0)
+        cc = c;
+      else
+        {
+          cc = alloca ((2 * n + 1) * sizeof (unsigned long));
+          if ((uintptr_t) cc % 16)
+            cc ++;
+        }
+      gf2x_mul_tc3hx_internal ((__m128i*) cc, (__m128i*) aa,
                               (__m128i*) bb, n >> 1, (__m128i*) stk);
       if (cc != c)
         memcpy (c, cc, 2 * n * sizeof(unsigned long));
