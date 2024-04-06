@@ -145,6 +145,30 @@ check_toom (long n)
         exit (1);
       }
 
+  /* using gf2x_mul_tc3hx */
+  gf2x_mul_tc3hx (cp, ap, bp, n, stk);
+
+  for (i = 0; i < 2 * n; i++)
+    if (cp[i] != refcp[i])
+      {
+        fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3hx differ\n");
+        fprintf (stderr, "ap=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ",ap[i]);
+        fprintf (stderr, "\nbp=");
+        for (i = 0; i < n; i++)
+          fprintf (stderr, "%lx ", bp[i]);
+        fprintf (stderr, "\ngf2x_mul_basecase gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", refcp[i]);
+        fprintf (stderr, "\ngf2x_mul_tc3hx gives");
+        for (i = 0; i < 2 * n; i++)
+          fprintf (stderr, " %lx", cp[i]);
+        fprintf (stderr, "\n");
+        printf(" FAILED\n");
+        exit (1);
+      }
+
   /* using gf2x_mul_tc3x */
   gf2x_mul_tc3x (cp, ap, bp, n, stk);
 

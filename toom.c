@@ -192,6 +192,9 @@ void gf2x_mul_toom(unsigned long *c, const unsigned long *a,
     case GF2X_SELECT_TC3X:
 	gf2x_mul_tc3x(c, a, b, n, stk);
         return;
+    case GF2X_SELECT_TC3HX:
+	gf2x_mul_tc3hx(c, a, b, n, stk);
+        return;
 #else
     case GF2X_SELECT_KARAX:
     case GF2X_SELECT_TC3X:
