@@ -35,6 +35,15 @@
 #include "gf2x/gf2x-impl.h"
 #include "gf2x/gf2x_mul1.h"
 
+/* those values are the minimal thresholds for each routine */
+#define MINI_GF2X_MUL_KARAX_THRESHOLD 	2
+#define MINI_GF2X_MUL_TOOM_THRESHOLD 	17
+#define MINI_GF2X_MUL_TOOMW_THRESHOLD	8
+#define MINI_GF2X_MUL_TOOMH_THRESHOLD	8
+#define MINI_GF2X_MUL_TOOM4_THRESHOLD	30
+#define MINI_GF2X_MUL_TOOMU_THRESHOLD	33
+#define MINI_GF2X_MUL_TC3X_THRESHOLD 	15
+
 static unsigned long longrand()
 {
   unsigned long a, b, c = (unsigned long) RAND_MAX + 1;
@@ -48,6 +57,27 @@ static unsigned long longrand()
   return b;
 }
 
+static long toom_alloc (long n)
+{
+  long alloc_tc3 = 3 * (n + 2);
+  long alloc_tc3w = 3 * n + 18;
+  long alloc_tc3h = (7 * n) / 2 + 5; /* bound is 7*n/2 + 5, but since we
+                                        want an integer, we can take
+                                        its floor */
+  long alloc_tc3x = 4 * n + 30; // FIXME: check
+  long alloc_tc4 = 4 * n + 30;
+  long alloc = alloc_tc3;
+  if (alloc_tc3w > alloc)
+    alloc = alloc_tc3w;
+  if (alloc_tc3h > alloc)
+    alloc = alloc_tc3h;
+  if (alloc_tc3x > alloc)
+    alloc = alloc_tc3x;
+  if (alloc_tc4 > alloc)
+    alloc = alloc_tc4;
+  return alloc;
+}
+
 /* check different gf2x_mul_toom variants */
 static void
 check_toom (long n)
@@ -56,7 +86,7 @@ check_toom (long n)
   unsigned long *refcp = malloc ((2 * n) * sizeof (unsigned long));
   unsigned long *ap = malloc (n * sizeof (unsigned long));
   unsigned long *bp = malloc (n * sizeof (unsigned long));
-  unsigned long *stk = malloc (gf2x_toomspace (n) * sizeof(unsigned long));
+  unsigned long *stk = malloc (toom_alloc (n) * sizeof(unsigned long));
   long i;
 
   for (i = 0; i < n; i++)
@@ -74,10 +104,12 @@ check_toom (long n)
   gf2x_mul (refcp, ap, n, bp, n);
 
   /* using gf2x_mul_tc3 */
-  gf2x_mul_tc3 (cp, ap, bp, n, stk);
+  if (n >= MINI_GF2X_MUL_TOOM_THRESHOLD)
+  {
+    gf2x_mul_tc3 (cp, ap, bp, n, stk);
 
-  for (i = 0; i < 2 * n; i++)
-    if (cp[i] != refcp[i])
+    for (i = 0; i < 2 * n; i++)
+      if (cp[i] != refcp[i])
       {
         fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3 differ\n");
         fprintf (stderr, "ap=");
@@ -96,12 +128,15 @@ check_toom (long n)
         printf(" FAILED\n");
         exit (1);
       }
+  }
 
   /* using gf2x_mul_tc3w */
-  gf2x_mul_tc3w (cp, ap, bp, n, stk);
+  if (n >= MINI_GF2X_MUL_TOOMW_THRESHOLD)
+  {
+    gf2x_mul_tc3w (cp, ap, bp, n, stk);
 
-  for (i = 0; i < 2 * n; i++)
-    if (cp[i] != refcp[i])
+    for (i = 0; i < 2 * n; i++)
+      if (cp[i] != refcp[i])
       {
         fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3w differ\n");
         fprintf (stderr, "ap=");
@@ -120,12 +155,15 @@ check_toom (long n)
         printf(" FAILED\n");
         exit (1);
       }
+  }
 
   /* using gf2x_mul_tc3h */
-  gf2x_mul_tc3h (cp, ap, bp, n, stk);
+  if (n >= MINI_GF2X_MUL_TOOMH_THRESHOLD)
+  {
+    gf2x_mul_tc3h (cp, ap, bp, n, stk);
 
-  for (i = 0; i < 2 * n; i++)
-    if (cp[i] != refcp[i])
+    for (i = 0; i < 2 * n; i++)
+      if (cp[i] != refcp[i])
       {
         fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3h differ\n");
         fprintf (stderr, "ap=");
@@ -144,12 +182,15 @@ check_toom (long n)
         printf(" FAILED\n");
         exit (1);
       }
+  }
 
   /* using gf2x_mul_tc3x */
-  gf2x_mul_tc3x (cp, ap, bp, n, stk);
+  if (n >= MINI_GF2X_MUL_TC3X_THRESHOLD)
+  {
+    gf2x_mul_tc3x (cp, ap, bp, n, stk);
 
-  for (i = 0; i < 2 * n; i++)
-    if (cp[i] != refcp[i])
+    for (i = 0; i < 2 * n; i++)
+      if (cp[i] != refcp[i])
       {
         fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3x differ\n");
         fprintf (stderr, "ap=");
@@ -168,6 +209,34 @@ check_toom (long n)
         printf(" FAILED\n");
         exit (1);
       }
+  }
+
+  if (n >= MINI_GF2X_MUL_TOOM4_THRESHOLD)
+    {
+      /* using gf2x_mul_tc4 */
+      gf2x_mul_tc4 (cp, ap, bp, n, stk);
+
+      for (i = 0; i < 2 * n; i++)
+	if (cp[i] != refcp[i])
+	  {
+	    fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc4 differ\n");
+	    fprintf (stderr, "ap=");
+	    for (i = 0; i < n; i++)
+	      fprintf (stderr, "%lx ",ap[i]);
+	    fprintf (stderr, "\nbp=");
+	    for (i = 0; i < n; i++)
+	      fprintf (stderr, "%lx ", bp[i]);
+	    fprintf (stderr, "\ngf2x_mul_basecase gives");
+	    for (i = 0; i < 2 * n; i++)
+	      fprintf (stderr, " %lx", refcp[i]);
+	    fprintf (stderr, "\ngf2x_mul_tc4 gives");
+	    for (i = 0; i < 2 * n; i++)
+	      fprintf (stderr, " %lx", cp[i]);
+	    fprintf (stderr, "\n");
+	    printf(" FAILED\n");
+	    exit (1);
+	  }
+    }
 
   free (ap);
   free (bp);
@@ -200,7 +269,7 @@ int main(int argc, char * argv[])
     int n;
     printf ("Checking different gf2x_mul_toom variants...");
     fflush(stdout);
-    for (n = 17; n <= 2048; n++)
+    for (n = 2; n <= 2048; n++)
       check_toom (n);
     printf ("ok\n");
 

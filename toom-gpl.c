@@ -2358,8 +2358,21 @@ W4 = W4 + W2
 W  = W6*Y^6 + W5*Y^5*X + W4*Y^4*X^2+ W3*Y^3*X^3+ W2*Y^2*X^4+ W1*Y*X^5 + W0*X^6
 W == U*V
 
+Requires n >= 30.
+
 Memory Usage: stk must have space for sp(n), where
 sp(n) = 6k+2 + sp(k+1) with k = ceil(n/4).
+
+sp(n) is bounded by 4*n+30:
+* for n < 30, this follows by the memory usage from the tc3* versions
+* for n >= 30:
+  sp(n) = 6*k + 2 + sp(k+1)
+        <= 6*k + 2 + 4*(k+1) + 30 [induction]
+        = 10*k + 36
+        <= 10*(n/4+3/4) + 36      since ceil(n/4) <= (n+3)/4
+        = 5*n/2 + 87/2
+        = 4*n + 30 - (3*n - 27)/2
+        <= 4*n + 30 since n >= 9.
 */
 
 void gf2x_mul_tc4(unsigned long * c, const unsigned long * a, const unsigned long * b,
