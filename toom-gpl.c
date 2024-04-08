@@ -2003,45 +2003,6 @@ static unsigned long DivExactD2(unsigned long * c, long n)
     return DivOnePlusX2(c, n);
 }
 
-#if 0
-/* Same as DivExactD2, but with one pass only. However, does not seem to give
-   a significant speedup, thus disabled for now. */
-static unsigned long DivExactD2a(unsigned long * c, long n)
-{
-    unsigned long t, ci;
-
-    t = c[0];
-    t ^= t << 2;
-    t ^= t << 4;
-    t ^= t << 8;
-    t ^= t << 16;
-#if (GF2X_WORDSIZE == 64)
-    t ^= t << 32;
-#elif (GF2X_WORDSIZE != 32)
-#error "GF2X_WORDSIZE should be 32 or 64"
-#endif
-    ci = t;
-    t >>= (GF2X_WORDSIZE - 2);
-    for (long i = 1; i < n; i++) {
-	t ^= c[i];
-	t ^= t << 2;
-	t ^= t << 4;
-	t ^= t << 8;
-	t ^= t << 16;
-#if (GF2X_WORDSIZE == 64)
-	t ^= t << 32;
-#endif
-	/* now t is the result of the division of c[i] by (1+x^2), and
-	   t >> (GF2X_WORDSIZE - 2) the corresponding carry */
-	c[i - 1] = (ci >> 2) | (t << (GF2X_WORDSIZE - 2));
-	ci = t;
-	t >>= (GF2X_WORDSIZE - 2);
-    }
-    c[n - 1] = ci >> 2;
-    return t;
-}
-#endif
-
 /*
 \\ gp-pari check code.
 \\ (C) 2007 Marco Bodrato <optimaltoom@bodrato.it>
