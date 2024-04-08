@@ -2182,18 +2182,20 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
 
   long k2 = 2 * (k + 1);
 
+  __m128i cy;
   __m128i *W0 = c;
   __m128i *W1 = stk;
   __m128i *W2 = c + 2 * k;
   __m128i *W3 = W1 + 2*k;
-  __m128i *W4 = W3 + k2;
+  __m128i *W4 = c + 4 * k;
+  __m128i *T4 = W3 + k2;
   __m128i *W5 = W2 + k + 1;
 
   ASSERT_DBG (3 <= 2 * r);
 
-  stk += 2*n + 2;			// k2 (W3), 2k (W1), 2r (W4)
+  stk += 5*k + 3;			// k2 (W3), 2k (W1), k+1 (T4)
 
-  ASSERT_DBG (stk == W4 + 2*r);
+  ASSERT_DBG (stk == T4 + 2*r);
   long j;
   __m128i s;
 
@@ -2217,18 +2219,18 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
     }
   W0[k] ^= _mm_alignr_epi8(a1[k], zero, 8);	// In case r == k
 
-  W4[0] = _mm_alignr_epi8(b1[0], zero, 8);
+  T4[0] = _mm_alignr_epi8(b1[0], zero, 8);
   for (j = 0; j < r; j++)	// Next r-1 iterations
     {				// This is the usual case
-      W4[j + 1] = b2[j] ^ _mm_alignr_epi8(b1[j+1], b1[j], 8);
+      T4[j + 1] = b2[j] ^ _mm_alignr_epi8(b1[j+1], b1[j], 8);
       W2[j] = b0[j] ^ b1[j] ^ b2[j];
     }
   for (; j < k; j++)		// Last iterations for W5, W2
     {
-      W4[j + 1] = _mm_alignr_epi8(b1[j+1], b1[j], 8);
+      T4[j + 1] = _mm_alignr_epi8(b1[j+1], b1[j], 8);
       W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
     }
-  W4[k] ^= _mm_alignr_epi8(b1[k], zero, 8);	// In case r == k
+  T4[k] ^= _mm_alignr_epi8(b1[k], zero, 8);	// In case r == k
 
 // Recursive calls mixed with further evaluation
 // There are 5 recursive calls with sizes at most k+1.
@@ -2239,9 +2241,9 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
                  (unsigned long*) W5, 2 * k, (unsigned long*) stk);
 
 // W5 += W0 == A(1+y)                           // Size(W5) < Size(W0)
-// W2 += W4 == B(1+y)                           // Size(W2) < Size(W4)
+// W2 += T4 == B(1+y)                           // Size(W2) < Size(T4)
 // W0 += a0 == A(y)                             // Size(W0) > Size(a0)
-// W4 += b0 == B(y)                             // Size(W4) > Size(b0)
+// T4 += b0 == B(y)                             // Size(T4) > Size(b0)
 
   for (long j = 0; j < k; j++)	// First k iterations
     {
@@ -2253,11 +2255,11 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
 
   for (long j = 0; j < k; j++)	// First k iterations
     {
-      W2[j] ^= W4[j];
-      W4[j] ^= b0[j];
+      W2[j] ^= T4[j];
+      T4[j] ^= b0[j];
     }
     // Last iteration
-  W2[k] = W4[k];		// Size(W2) := k+1
+  W2[k] = T4[k];		// Size(W2) := k+1
 
 // W3 = W2 * W5 == C(1+y)
 
@@ -2267,10 +2269,10 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
   gf2x_mul_toom ((unsigned long*) W3, (unsigned long*) W2,
           (unsigned long*) W5, 2 * (k + 1), (unsigned long*) stk);
 
-// W2 = W0 * W4 == C(y)
+// W2 = W0 * T4 == C(y)
 
   gf2x_mul_toom ((unsigned long*) W2, (unsigned long*) W0,
-          (unsigned long*) W4, 2 * (k + 1), (unsigned long*) stk);
+          (unsigned long*) T4, 2 * (k + 1), (unsigned long*) stk);
 
 // W0 = a0 * b0 == c0 == C(0/1) == C(0)
 
@@ -2278,6 +2280,7 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
           (unsigned long*) b0, 2 * k, (unsigned long*) stk);
 // W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
 
+  cy = W4[0];
   gf2x_mul_toom ((unsigned long*) W4, (unsigned long*) a2,
           (unsigned long*) b2, 2 * r, (unsigned long*) stk);
 
@@ -2291,12 +2294,13 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
     W2[j] ^= W0[j];		// other sizes 2*kd + 4
   }
 
-  W3[2*k] ^= W2[2*k];		// Last 1 iteration
+  W3[2*k] ^= cy;		// Last 1 iteration
 
 // W2 = W2/y + W3
 
-  for (long j = 0; j < 2 * k; j++)
+  for (j = 0; j < 2 * k - 1; j++)
     W2[j] = W3[j] ^ _mm_alignr_epi8(W2[j+1], W2[j], 8);
+  W2[j] = W3[j] ^ _mm_alignr_epi8(cy, W2[j], 8);
 
 // W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
 
