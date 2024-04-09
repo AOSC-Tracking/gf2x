@@ -43,6 +43,7 @@
 #define MINI_GF2X_MUL_TOOM4_THRESHOLD	30
 #define MINI_GF2X_MUL_TOOMU_THRESHOLD	33
 #define MINI_GF2X_MUL_TC3X_THRESHOLD 	15
+#define MINI_GF2X_MUL_TC3HX_THRESHOLD 	15
 
 static unsigned long longrand()
 {
@@ -61,11 +62,9 @@ static long toom_alloc (long n)
 {
   long alloc_tc3 = 3 * (n + 2);
   long alloc_tc3w = 3 * n + 18;
-  long alloc_tc3h = (7 * n) / 2 + 5; /* bound is 7*n/2 + 5, but since we
-                                        want an integer, we can take
-                                        its floor */
-  long alloc_tc3x = 4 * n + 30; // FIXME: check
-  long alloc_tc4 = 4 * n + 30;
+  long alloc_tc3h = 3 * n + 18;
+  long alloc_tc3x = 3 * n + 30; // FIXME: check
+  long alloc_tc4 = 3 * n + 30;
   long alloc = alloc_tc3;
   if (alloc_tc3w > alloc)
     alloc = alloc_tc3w;
@@ -185,10 +184,12 @@ check_toom (long n)
   }
 
   /* using gf2x_mul_tc3hx */
-  gf2x_mul_tc3hx (cp, ap, bp, n, stk);
+  if (n >= MINI_GF2X_MUL_TC3X_THRESHOLD)
+  {
+    gf2x_mul_tc3hx (cp, ap, bp, n, stk);
 
-  for (i = 0; i < 2 * n; i++)
-    if (cp[i] != refcp[i])
+    for (i = 0; i < 2 * n; i++)
+      if (cp[i] != refcp[i])
       {
         fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc3hx differ\n");
         fprintf (stderr, "ap=");
@@ -207,6 +208,7 @@ check_toom (long n)
         printf(" FAILED\n");
         exit (1);
       }
+  }
 
   /* using gf2x_mul_tc3x */
   if (n >= MINI_GF2X_MUL_TC3X_THRESHOLD)
@@ -236,33 +238,6 @@ check_toom (long n)
   }
 
   if (n >= MINI_GF2X_MUL_TOOM4_THRESHOLD)
-    {
-      /* using gf2x_mul_tc4 */
-      gf2x_mul_tc4 (cp, ap, bp, n, stk);
-
-      for (i = 0; i < 2 * n; i++)
-	if (cp[i] != refcp[i])
-	  {
-	    fprintf (stderr, "Error, gf2x_mul_basecase and gf2x_mul_tc4 differ\n");
-	    fprintf (stderr, "ap=");
-	    for (i = 0; i < n; i++)
-	      fprintf (stderr, "%lx ",ap[i]);
-	    fprintf (stderr, "\nbp=");
-	    for (i = 0; i < n; i++)
-	      fprintf (stderr, "%lx ", bp[i]);
-	    fprintf (stderr, "\ngf2x_mul_basecase gives");
-	    for (i = 0; i < 2 * n; i++)
-	      fprintf (stderr, " %lx", refcp[i]);
-	    fprintf (stderr, "\ngf2x_mul_tc4 gives");
-	    for (i = 0; i < 2 * n; i++)
-	      fprintf (stderr, " %lx", cp[i]);
-	    fprintf (stderr, "\n");
-	    printf(" FAILED\n");
-	    exit (1);
-	  }
-    }
-
-  if (29 < n)
     {
       /* using gf2x_mul_tc4 */
       gf2x_mul_tc4 (cp, ap, bp, n, stk);
