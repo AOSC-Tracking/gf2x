@@ -1459,6 +1459,18 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 /* 128-bit variant, copied from gf2x_mul_tc3w, see the comments
    in gf2x_mul_tc3w.
    Assume all parameters are 128-bit aligned.
+
+   stk must have space for 5k'+5 + sp4recursion(k"+2)
+   where k' = ceil(n'/3), and k" = floor(n'/3).
+   But, those n' and k' count the size of __m128i.
+
+   Taking into account the original n in the call to gf2x_mul_tc3x,
+   and the possible stk++ for alignment, the size of unsigned longs,
+   we get the following:
+
+   n' = floor((n+1)/2) <= (n+1)/2;
+   spaceNeeded(n) = 10*ceil(n'/3) + 11 + ToomMem(floor(n'/3)*2+4) <=
+   <= 10*(n/6+1/2) + 11 + ToomMem(n/3+1/3+4)
  */
 static void
 gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
@@ -1493,6 +1505,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   					// Bodrato's mul-tc3.c
   stk += 5*k + 5;			// temporaries of size 2k (W1), 2k+3 (W3) and k+2 (T4)
 
+  ASSERT_DBG (stk == T4 + k + 2);
   long j;
   __m128i s;
 
