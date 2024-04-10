@@ -384,6 +384,34 @@ quit;
 
  */
 
+static void
+gf2x_mul_tc3_final_steps (unsigned long *c, const unsigned long *W1, long k, long rr)
+{
+  unsigned long *W2 = c + 2 * k;
+  const unsigned long *W3 = W1 + 2 * k;
+  unsigned long *W4 = c + 4 * k;
+  long j;
+
+  ASSERT_DBG (k <= rr);
+
+/* some alternate code can be found in git history */
+  for (j = 0; j < k; j++)
+    {					// first slice
+      unsigned long s = W4[j];
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;	// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W4[j] = s ^ W3[j + k];
+    }
+  for (; j < 2*k; j++)
+    {					// Next k iterations
+      unsigned long s;
+      s = W2[j] ^ W3[j - k];		// Compute once, use twice
+      W2[j]  = s ^ W3[j];		// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;		// Not using W4[j] here
+    }
+  for (long j = k; j < rr; j++)		// Last 2*r-k iterations
+    c[j+k] ^= c[j+4*k];			// Using W4==c+4*k here.
+}
+
 /*
   c must have space for 2n words.
   stk must have space for max( KarMem(n), 4k+2 + ToomMem(k+1))
@@ -527,27 +555,8 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     W3[2 * k - 1] |= W3[2 * k] << (GF2X_WORDSIZE - 1);
     DivOnePlusX(W3, 2 * k);
 
-/* some alternate code can be found in git history */
     // Use the same final steps used by the other functions
-    {
-      long j;
-
-      for (j = 0; j < k; j++)
-	{					// first slice
-	  unsigned long s = W4[j];
-	  W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-	  W4[j] = s ^ W3[j + k];
-	}
-      for (; j < 2*k; j++)
-	{					// Next k iterations
-	  unsigned long s;
-	  s = W2[j] ^ W3[j - k];		// Compute once, use twice
-	  W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-	  W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-	}
-      for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-	c[j+k] ^= c[j+4*k];			// Using W4==c+4*k here.
-    }
+    gf2x_mul_tc3_final_steps (c, W1, k, 2*r);
 
 /* C == W4*x^4+ W3*x^3+ W2*x^2+ W1*x + W0 \\ check */
 
@@ -1166,26 +1175,8 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // W2[j-2k] == c[j] for j = 2*k .. 4*k-1 because W2 = c + 2*k
 // W4[j-4k] == c[j] for j = 4*k .. 4*k+2*r-1 because W4 = c + 4*k
 
-
-/* some alternate code can be found in git history */
-  // Two scans.  Every word is written once. Registers might be enough.
-  for (j = 0; j < k; j++)
-    {						// first slice
-      unsigned long s = W2[j+2*k];		// W2[j+2*k] is W4[j]
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
-  // Even lower pressure on registers, with a third pass.
-  for (; j < 2*k; j++)
-    {						// Next k iterations
-      unsigned long s;
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k];				// Using W4==c+4*k here.
-
+    // Use the same final steps used by the other functions
+    gf2x_mul_tc3_final_steps (c, W1, k, 2*r);
 }
 
 /*
@@ -1459,25 +1450,8 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 						//  <= Size(W1) == 2*k
 						//  == Size(W2)
 
-/* some alternate code can be found in git history */
-  ASSERT_DBG (k <= 2 * r);
-  for (j = 0; j < k; j++)
-    {						// first slice
-      unsigned long s = W2[j+2*k];		// W2[j+2*k] is W4[j]
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
-  // Even lower pressure on registers, with a third pass.
-  for (; j < 2*k; j++)
-    {						// Next k iterations
-      unsigned long s;
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k];				// Using W4==c+4*k here.
-
+    // Use the same final steps used by the other functions
+    gf2x_mul_tc3_final_steps (c, W1, k, 2*r);
 }
 
 #ifdef HAVE_KARAX
