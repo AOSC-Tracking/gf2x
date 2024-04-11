@@ -1456,7 +1456,9 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 
 #ifdef HAVE_KARAX
 #include <emmintrin.h>
+#ifdef USE_SSSE3
 #include <tmmintrin.h>
+#endif
 /* 128-bit variant, copied from gf2x_mul_tc3w, see the comments
    in gf2x_mul_tc3w.
    Assume all parameters are 128-bit aligned.
@@ -1718,20 +1720,30 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
     }
 }
 
-#if 0
+/* PSHR(op)	op >> 64		*/
+/* PSHL(op)	op << 64		*/
+/* PMSKHI(op)	(op >> 64) << 64	*/
+/* PSH2(lop,rop) (lop<<64) | (rop>>64)	*/
+
+#if 1
+#define PSHR(op) _mm_srli_si128((op), 8)
+#define PSHL(op) _mm_slli_si128((op), 8)
+#define PMSKHI(op) _mm_and_si128((op), _mm_set_epi32 (0xffffffff, 0xffffffff, 0, 0))
+#else
 #define PZERO    _mm_setzero_si128()
 #define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
 #define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
-#else
-#define PSHR(op) _mm_srli_si128((op), 8)
-#define PSHL(op) _mm_slli_si128((op), 8)
+#define PMSKHI(op) _mm_unpackhi_epi64(PZERO, (op))
 #endif
 
-#if 1
-#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#ifdef USE_SSSE3
+#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
+#define PSH3(lop, rop) (PMSKHI(rop) ^ PSH2(lop, rop))
 #else
-#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8);
+#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#define PSH3(lop, rop) (_mm_shuffle_epi32(rop, _MM_SHUFFLE(3,2,3,2)) ^ PSHL(lop))
 #endif
+
 
 static void
 gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
@@ -1772,8 +1784,6 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
   __m128i s;
 
 // Evaluation phase                                Size is (max) size in words
-
-  __m128i mask_hi = _mm_set_epi32 (0xffffffff, 0xffffffff, 0, 0);
 
   W0[0] = PSHL(a1[0]);
   for (j = 0; j < r; j++)	// Next r-1 iterations
@@ -1882,8 +1892,7 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
   s ^= W4[0];			// s ^ W4[j - 2] inside the loop.
   for (j = 2; j < 2 * r; j++) {	// next 2r-2 are usual case
     __m128i t = W2[j] ^ W4[j];
-    s = (s & mask_hi) ^ t ^
-      PSH2(t ^ W4[j - 1], s);
+    s = PSH3(t ^ W4[j - 1], s) ^ t;
     W2[j] = s;
     s ^= W4[j - 1];
   }
@@ -1920,11 +1929,11 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
     {
       /* s = (s ^ W3[j]) >> 64; */
       /* s ^= (s ^ W3[j+1]) << 64; */
-      s = (s & mask_hi) ^ PSH2(W3[j], s);
+      s = PSH3(W3[j], s);
       W3[j-1] = s;
       s ^= W3[j];
     }
-  W3[2*k-1] = (s & mask_hi) ^ PSH2(W3[2*k], s);
+  W3[2*k-1] = PSH3(W3[2*k], s);
 
   // Size(W3) := 2*k (k+r, actually)
 
