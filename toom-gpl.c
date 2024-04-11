@@ -372,6 +372,7 @@ W1 == ( c4 + c3 + c2 + c1 )  \\ check
 W3 = ( W3 + W1 ) / (y*(y+1))
 W3 == ( c3 )  \\ check
 
+\\ last steps mixed i the function gf2x_mul_tc3_final_steps 
 W1 = W1 + W4 + W2
 W1 == ( c1 )  \\ check
 
