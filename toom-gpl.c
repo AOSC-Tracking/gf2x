@@ -1738,12 +1738,22 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
 
 #ifdef USE_SSSE3
 #define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
-#define PSH3(lop, rop) (PMSKHI(rop) ^ PSH2(lop, rop))
+/* #define PSH3(lop, rop) (PMSKHI(rop) ^ PSH2(lop, rop)) */
 #else
 #define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
-#define PSH3(lop, rop) (_mm_shuffle_epi32(rop, _MM_SHUFFLE(3,2,3,2)) ^ PSHL(lop))
 #endif
 
+#define PSH3(lop, rop) (_mm_shuffle_epi32(rop, _MM_SHUFFLE(3,2,3,2)) ^ PSHL(lop))
+
+/* 128-bit variant, copied from gf2x_mul_tc3h, see the comments
+   in gf2x_mul_tc3h.
+   Assume all parameters are 128-bit aligned.
+
+   stk must have space for 5k'+3 + sp4recursion(k'+1)
+   where k' = ceil(n'/3).
+
+   Compared to the memory needed by tc3x, this is slightly smaller.
+ */
 
 static void
 gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
