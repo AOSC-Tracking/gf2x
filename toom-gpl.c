@@ -1718,6 +1718,21 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
     }
 }
 
+#if 0
+#define PZERO    _mm_setzero_si128()
+#define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
+#define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
+#else
+#define PSHR(op) _mm_srli_si128((op), 8)
+#define PSHL(op) _mm_slli_si128((op), 8)
+#endif
+
+#if 1
+#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#else
+#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8);
+#endif
+
 static void
 gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
 			long n, __m128i * stk)
@@ -1758,36 +1773,35 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
 
 // Evaluation phase                                Size is (max) size in words
 
-  __m128i zero = _mm_set_epi32 (0, 0, 0, 0);
   __m128i mask_hi = _mm_set_epi32 (0xffffffff, 0xffffffff, 0, 0);
 
-  W0[0] = _mm_alignr_epi8(a1[0], zero, 8);
+  W0[0] = PSHL(a1[0]);
   for (j = 0; j < r; j++)	// Next r-1 iterations
     {				// This is the usual case
-      W0[j + 1] = a2[j] ^ _mm_alignr_epi8(a1[j+1], a1[j], 8);
+      W0[j + 1] = a2[j] ^ PSH2(a1[j+1], a1[j]);
       // Size(a1) = Size(b1) = k
       W5[j] = a0[j] ^ a1[j] ^ a2[j];	// Size(a2) = Size(b2) = r
     }
   for (; j < k; j++)		// Last iterations for W5, W2
     {
-      W0[j + 1] = _mm_alignr_epi8(a1[j+1], a1[j], 8);
+      W0[j + 1] = PSH2(a1[j+1], a1[j]);
       // Size(a1) = Size(b1) = k
       W5[j] = a0[j] ^ a1[j];	// Size(W5) := k
     }
-  W0[k] ^= _mm_alignr_epi8(a1[k], zero, 8);	// In case r == k
+  W0[k] ^= PSHL(a1[k]);	// In case r == k
 
-  T4[0] = _mm_alignr_epi8(b1[0], zero, 8);
+  T4[0] = PSHL(b1[0]);
   for (j = 0; j < r; j++)	// Next r-1 iterations
     {				// This is the usual case
-      T4[j + 1] = b2[j] ^ _mm_alignr_epi8(b1[j+1], b1[j], 8);
+      T4[j + 1] = b2[j] ^ PSH2(b1[j+1], b1[j]);
       W2[j] = b0[j] ^ b1[j] ^ b2[j];
     }
   for (; j < k; j++)		// Last iterations for W5, W2
     {
-      T4[j + 1] = _mm_alignr_epi8(b1[j+1], b1[j], 8);
+      T4[j + 1] = PSH2(b1[j+1], b1[j]);
       W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
     }
-  T4[k] ^= _mm_alignr_epi8(b1[k], zero, 8);	// In case r == k
+  T4[k] ^= PSHL(b1[k]);	// In case r == k
 
 // Recursive calls mixed with further evaluation
 // There are 5 recursive calls with sizes at most k+1.
@@ -1856,36 +1870,36 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
 // W2 = W2/y + W3
 
   for (j = 0; j < 2 * k - 1; j++)
-    W2[j] = W3[j] ^ _mm_alignr_epi8(W2[j+1], W2[j], 8);
-  W2[j] = W3[j] ^ _mm_alignr_epi8(cy, W2[j], 8);
+    W2[j] = W3[j] ^ PSH2(W2[j+1], W2[j]);
+  W2[j] = W3[j] ^ PSH2(cy, W2[j]);
 
 // W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
 
   s = W2[0] ^ W4[0];		// first 2 iterations special
-  W2[0] = s ^= _mm_alignr_epi8(s, zero, 8);
-  s = W2[1] ^ W4[1] ^ _mm_alignr_epi8(zero, s, 8);
-  W2[1] = s ^= _mm_alignr_epi8(s ^ W4[0], zero, 8);
+  W2[0] = s ^= PSHL(s);
+  s = W2[1] ^ W4[1] ^ PSHR(s);
+  W2[1] = s ^= PSHL(s ^ W4[0]);
   s ^= W4[0];			// s ^ W4[j - 2] inside the loop.
   for (j = 2; j < 2 * r; j++) {	// next 2r-2 are usual case
     __m128i t = W2[j] ^ W4[j];
     s = (s & mask_hi) ^ t ^
-      _mm_alignr_epi8(t ^ W4[j - 1], s, 8);
+      PSH2(t ^ W4[j - 1], s);
     W2[j] = s;
     s ^= W4[j - 1];
   }
 
   if (j < 2*k)			// Needed size is 2k, was 2r enough?
     {	// 2 more iterations special
-      s = W2[j] ^ _mm_alignr_epi8(zero, s, 8);
-      W2[j] = s ^= _mm_alignr_epi8(s ^ W4[j - 1], zero, 8);
+      s = W2[j] ^ PSHR(s);
+      W2[j] = s ^= PSHL(s ^ W4[j - 1]);
       ++j;
-      s = W2[j] ^ _mm_alignr_epi8(zero, s ^ W4[j - 2], 8);
-      W2[j] = s ^= _mm_alignr_epi8(s, zero, 8);
+      s = W2[j] ^ PSHR(s ^ W4[j - 2]);
+      W2[j] = s ^= PSHL(s);
 
       for ( ; ++j < 2*k; )
 	{			// last 2
-	  s = W2[j] ^ _mm_alignr_epi8(zero, s, 8);
-	  W2[j] = s ^= _mm_alignr_epi8(s, zero, 8);
+	  s = W2[j] ^ PSHR(s);
+	  W2[j] = s ^= PSHL(s);
 	}
     }
   ASSERT_DBG (j == 2*k);
@@ -1906,11 +1920,11 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
     {
       /* s = (s ^ W3[j]) >> 64; */
       /* s ^= (s ^ W3[j+1]) << 64; */
-      s = (s & mask_hi) ^ _mm_alignr_epi8(W3[j], s, 8);
+      s = (s & mask_hi) ^ PSH2(W3[j], s);
       W3[j-1] = s;
       s ^= W3[j];
     }
-  W3[2*k-1] = (s & mask_hi) ^ _mm_alignr_epi8(W3[2*k], s, 8);
+  W3[2*k-1] = (s & mask_hi) ^ PSH2(W3[2*k], s);
 
   // Size(W3) := 2*k (k+r, actually)
 
