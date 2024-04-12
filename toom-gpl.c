@@ -1728,17 +1728,14 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
 #if 1
 #define PSHR(op) _mm_srli_si128((op), 8)
 #define PSHL(op) _mm_slli_si128((op), 8)
-#define PMSKHI(op) _mm_and_si128((op), _mm_set_epi32 (0xffffffff, 0xffffffff, 0, 0))
 #else
 #define PZERO    _mm_setzero_si128()
 #define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
 #define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
-#define PMSKHI(op) _mm_unpackhi_epi64(PZERO, (op))
 #endif
 
 #ifdef USE_SSSE3
 #define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
-/* #define PSH3(lop, rop) (PMSKHI(rop) ^ PSH2(lop, rop)) */
 #else
 #define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
 #endif
