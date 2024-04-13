@@ -1459,6 +1459,43 @@ void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned lo
 #ifdef USE_SSSE3
 #include <tmmintrin.h>
 #endif
+
+/* The function gf2x_mul_tc3x_final_steps and
+ * the function gf2x_mul_tc3_final_steps are exactly the same.
+ * They only operate on different sizes.
+ */
+static void
+gf2x_mul_tc3x_final_steps (__m128i *c, const __m128i *W1, long k, long rr)
+{
+#if 1
+  gf2x_mul_tc3_final_steps ((unsigned long *) c, (const unsigned long *) W1, k*2, rr*2);
+#else
+  __m128i *W2 = c + 2*k;
+  const __m128i *W3 = W1 + 2*k;
+  __m128i *W4 = c + 4*k;
+  long j;
+
+  ASSERT_DBG (k <= rr);
+
+/* some alternate code can be found in git history */
+  for (j = 0; j < k; j++)
+    {					// first slice
+      __m128i s = W4[j];
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;	// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W4[j] = s ^ W3[j + k];
+    }
+  for (; j < 2*k; j++)
+    {					// Next k iterations
+      __m128i s;
+      s = W2[j] ^ W3[j - k];		// Compute once, use twice
+      W2[j]  = s ^ W3[j];		// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;		// Not using W4[j] here
+    }
+  for (long j = k; j < rr; j++)		// Last 2*r-k iterations
+    c[j+k] ^= c[j+4*k];			// Using W4==c+4*k here.
+#endif
+}
+
 /* 128-bit variant, copied from gf2x_mul_tc3w, see the comments
    in gf2x_mul_tc3w.
    Assume all parameters are 128-bit aligned.
@@ -1640,22 +1677,8 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     s ^= W3[j+1];
     W3[j] = s;
     }
-						//  <  Size(W2) == 2*kd + 4
-  for (j = 0; j < k; j++)
-    {						// first slice
-      s = W2[j+2*k];				// W2[j+2*k] is W4[j]
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
 
-  for (; j < 2*k; j++)
-    {						// Next k iterations
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k];				// Using W4 here.
+  gf2x_mul_tc3x_final_steps (c, W1, k, 2*r);
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
@@ -1949,21 +1972,7 @@ gf2x_mul_tc3hx_internal(__m128i * c, const __m128i * a, const __m128i * b,
 						//  <= Size(W1) == 2*k
 						//  == Size(W2)
   ASSERT_DBG (k <= 2 * r);
-  for (j = 0; j < k; j++)
-    {						// first slice
-      s = W4[j];
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
-
-  for (; j < 2*k; j++)
-    {						// Next r iterations
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k] = W4[j];			// Using and copying W4 here.
+  gf2x_mul_tc3x_final_steps (c, W1, k, 2*r);
 }
 
 /* wrapper for gf2x_mul_tc3hx_internal */
