@@ -65,6 +65,49 @@ void *alloca (size_t);
 
 const char * gf2x_toom_gpl_status="GPL-licensed GF2X";
 
+/* Analysis of the maximal memory usage needed by functions in this file.
+   Since all functions do call recursively gf2x_mul_toom(), we have to do
+   a global analysis, since for example gf2x_toom_tc3 might call recursively
+   gf2x_toom_tc3x.
+
+   Each function requires an auxiliary memory of the form:
+
+   sp(n) = a(n) + sp(b(n))
+
+   where a(n) and b(n) depend on the given function, and are detailed in the
+   header of each function.
+
+   gf2x_toom_tc3:  sp(n) <= 4 ceil(n/3) + 2 + sp(ceil(n/3)+1)
+   gf2x_toom_tc3w: sp(n) <= 5 ceil(n/3) + 5 + sp(floor(n/3)+2)
+   gf2x_toom_tc3h: sp(n) <= 5 ceil(n/3) + 3 + sp(ceil(n/3)+1)
+   gf2x_toom_tc3x_internal:
+                   sp'(n) <= 10 ceil(n/6) + 10 + sp'(2 floor((n+1)/6) + 4)
+   gf2x_toom_tc3x: sp'(n) + 1                   (due to 128-bit alignment)
+
+   We clearly see that the memory needed by gf2x_toom_tc3 is less than that
+   needed by gf2x_toom_tc3h, and since ceil(n/3)+1 <= floor(n/3)+2, that needed
+   by gf2x_toom_tc3h is less than that needed by gf2x_toom_tc3w.
+
+   Now 5 ceil(n/3) + 5 <= 10 ceil(n/6) + 10, and
+   floor(n/3) + 2 <= 2 floor((n+1)/6) + 3, thus the memory needed by
+   gf2x_toom_tc3w is less than that needed by gf2x_toom_tc3x_internal.
+
+   We also have that for n <= 7, we use Karatsuba, with KarMem(n) <= 21
+   for n <= 7.
+
+   By induction, we can prove that sp'(n) <= 3*n+70:
+   - it is clearly satisfied for n <= 8
+   - sp'(n) <= 10 ceil(n/6) + 10 + 3*(2 floor((n+1)/6) + 4) + 70 [induction]
+            <= 10*(n+1)/6 + 10 + 3*((n+1)/6 + 4) + 70
+            = 16*n/6 + 608/6
+            = 3*n+70 - (n-94)/3
+     and we can check by exhaustive search for n <= 94.
+   Thus adding the +1 for gf2x_toom_tc3x, the memory usage is bounded by:
+
+   sp(n) <= 3*n+71.
+*/
+
+
 /* the following routines come from the irred-ntl package from Paul Zimmermann,
    (http://webloria.loria.fr/~zimmerma/irred/), who contributes them under
    LGPL for gf2x */
