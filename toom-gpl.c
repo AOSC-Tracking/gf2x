@@ -77,36 +77,40 @@ const char * gf2x_toom_gpl_status="GPL-licensed GF2X";
    where a(n) and b(n) depend on the given function, and are detailed in the
    header of each function.
 
+   Hardcoded:      sp(n) = 0 for n <= 9
+   Karatsuba:      sp(n) <= 3 ceil(n/2) + sp(ceil(n/2))
    gf2x_toom_tc3:  sp(n) <= 4 ceil(n/3) + 2 + sp(ceil(n/3)+1)
    gf2x_toom_tc3w: sp(n) <= 5 ceil(n/3) + 5 + sp(floor(n/3)+2)
    gf2x_toom_tc3h: sp(n) <= 5 ceil(n/3) + 3 + sp(ceil(n/3)+1)
-   gf2x_toom_tc3x_internal:
-                   sp'(n) <= 10 ceil(n/6) + 10 + sp'(2 floor((n+1)/6) + 4)
-   gf2x_toom_tc3x: sp'(n) + 1                   (due to 128-bit alignment)
+   gf2x_toom_tc3x: sp(n) <= 10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)
+   (gf2x_toom_tc3x_internal requires 10 ceil(n/6) + 10 locally, but there
+   is a +1 due to the 128-bit alignement in gf2x_toom_tc3x).
 
    We clearly see that the memory needed by gf2x_toom_tc3 is less than that
    needed by gf2x_toom_tc3h, and since ceil(n/3)+1 <= floor(n/3)+2, that needed
    by gf2x_toom_tc3h is less than that needed by gf2x_toom_tc3w.
 
-   Now 5 ceil(n/3) + 5 <= 10 ceil(n/6) + 10, and
+   Now 5 ceil(n/3) + 5 <= 10 ceil(n/6) + 11, and
    floor(n/3) + 2 <= 2 floor((n+1)/6) + 3, thus the memory needed by
    gf2x_toom_tc3w is less than that needed by gf2x_toom_tc3x_internal.
 
-   We also have that for n <= 7, we use Karatsuba, with KarMem(n) <= 21
-   for n <= 7.
+   We also have that for n <= 9, we use a hard-coded version, with sp(n) = 0.
+   In summary:
+   for n <= 9: sp(n) = 0
+   for n > 9 : sp(n) <= max(3 ceil(n/2) + sp(ceil(n/2)),
+                            10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)).
 
-   By induction, we can prove that sp'(n) <= 3*n+70:
-   - it is clearly satisfied for n <= 8
-   - sp'(n) <= 10 ceil(n/6) + 10 + 3*(2*floor((n+1)/6) + 4) + 70 [induction]
-            <= 10*(n+5)/6 + 10 + 3*(2*(n+1)/6 + 4) + 70
-            = 16*n/6 + 608/6
-            = 3*n+70 - (n-94)/3
-     and we can check by exhaustive search for n <= 94.
-   Thus adding the +1 for gf2x_toom_tc3x, the memory usage is bounded by:
-
-   sp(n) <= 3*n+71.
-*/
-
+   By induction, we can prove that sp(n) <= 4n+6:
+   - it is clearly satisfied for n <= 9
+   - sp(n)-6 <= max(3 ceil(n/2) + sp(ceil(n/2))
+                     10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)) - 6
+              <= max(3 ceil(n/2) + 4 ceil(n/2),
+                     10 ceil(n/6) + 11 + 4 (2 floor((n+1)/6)+4)) [induction]
+              <= max(7*(n+1)/2,
+                     10*(n+5)/6 + 11 + 8*(n+1)/6 + 16)
+              <= max(7n/2+7/2, 3n + 110/3)
+              <= 7n/2+7/2 <= 4n for n > 66
+     and we can check by exhaustive search that sp(n) <= 4n+6 for n <= 66. */
 
 /* the following routines come from the irred-ntl package from Paul Zimmermann,
    (http://webloria.loria.fr/~zimmerma/irred/), who contributes them under
