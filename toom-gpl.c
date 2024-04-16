@@ -880,6 +880,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	s ^= W2[j] ^ W4[j - 3];	// next 3 are special
 	W2[j] = s;
     }
+    memcpy (c+4*k, W4, (sc - 4 * k) * sizeof(unsigned long));
 
 //  W2[j] = 0;                                  // Size(W2) = 2*rb + 4
     // but last word zero
@@ -907,21 +908,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 /* some alternate code can be found in git history */
     // Use the same final steps used by the other functions
-  for (j = 0; j < k; j++)
-    {						// first slice
-      unsigned long s = W4[j];
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
-  for (; j < 2*k; j++)
-    {						// Next r iterations
-      unsigned long s;
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < sc - 4 * k; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k] = W4[j];			// Using and copying W4 here.
+    gf2x_mul_tc3_final_steps (c, W1, k, sc - 4 * k);
 }
 
 /*
@@ -1681,22 +1668,9 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     s ^= W3[j+1];
     W3[j] = s;
     }
-						//  <  Size(W2) == 2*kd + 4
-  for (j = 0; j < k; j++)
-    {						// first slice
-      s = W2[j+2*k];				// W2[j+2*k] is W4[j]
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
 
-  for (; j < 2*k; j++)
-    {						// Next k iterations
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < 2*r; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k];				// Using W4 here.
+    // Use the same final steps used by the other functions
+  gf2x_mul_tc3_final_steps ((unsigned long *)c, (const unsigned long *)W1, 2*k, 4*r);
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
