@@ -97,8 +97,8 @@ const char * gf2x_toom_gpl_status="GPL-licensed GF2X";
 
    By induction, we can prove that sp'(n) <= 3*n+70:
    - it is clearly satisfied for n <= 8
-   - sp'(n) <= 10 ceil(n/6) + 10 + 3*(2 floor((n+1)/6) + 4) + 70 [induction]
-            <= 10*(n+1)/6 + 10 + 3*((n+1)/6 + 4) + 70
+   - sp'(n) <= 10 ceil(n/6) + 10 + 3*(2*floor((n+1)/6) + 4) + 70 [induction]
+            <= 10*(n+5)/6 + 10 + 3*(2*(n+1)/6 + 4) + 70
             = 16*n/6 + 608/6
             = 3*n+70 - (n-94)/3
      and we can check by exhaustive search for n <= 94.
