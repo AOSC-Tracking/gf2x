@@ -13,7 +13,7 @@
     placeholder, the GNU Lesser General Public License as published by
     the Free Software Foundation; either version 2.1 of the License, or
     (at your option) any later version.
-   
+
    This program is distributed in the hope that it will be useful, but WITHOUT
    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
    FITNESS FOR A PARTICULAR PURPOSE.  See the license text for more details.
@@ -64,6 +64,53 @@ void *alloca (size_t);
 #endif
 
 const char * gf2x_toom_gpl_status="GPL-licensed GF2X";
+
+/* Analysis of the maximal memory usage needed by functions in this file.
+   Since all functions do call recursively gf2x_mul_toom(), we have to do
+   a global analysis, since for example gf2x_toom_tc3 might call recursively
+   gf2x_toom_tc3x.
+
+   Each function requires an auxiliary memory of the form:
+
+   sp(n) = a(n) + sp(b(n))
+
+   where a(n) and b(n) depend on the given function, and are detailed in the
+   header of each function.
+
+   Hardcoded:      sp(n) = 0 for n <= 9
+   Karatsuba:      sp(n) <= 3 ceil(n/2) + sp(ceil(n/2))
+   gf2x_toom_tc3:  sp(n) <= 4 ceil(n/3) + 2 + sp(ceil(n/3)+1)
+   gf2x_toom_tc3w: sp(n) <= 5 ceil(n/3) + 5 + sp(floor(n/3)+2)
+   gf2x_toom_tc3h: sp(n) <= 5 ceil(n/3) + 3 + sp(ceil(n/3)+1)
+   gf2x_toom_tc3x: sp(n) <= 10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)
+   (gf2x_toom_tc3x_internal requires 10 ceil(n/6) + 10 locally, but there
+   is a +1 due to the 128-bit alignement in gf2x_toom_tc3x).
+
+   We clearly see that the memory needed by gf2x_toom_tc3 is less than that
+   needed by gf2x_toom_tc3h, and since ceil(n/3)+1 <= floor(n/3)+2, that needed
+   by gf2x_toom_tc3h is less than that needed by gf2x_toom_tc3w.
+
+   Now 5 ceil(n/3) + 5 <= 10 ceil(n/6) + 11, and
+   floor(n/3) + 2 <= 2 floor((n+1)/6) + 3, thus the memory needed by
+   gf2x_toom_tc3w is less than that needed by gf2x_toom_tc3x_internal.
+
+   We also have that for n <= 9, we use a hard-coded version, with sp(n) = 0.
+   In summary:
+   for n <= 9: sp(n) = 0
+   for n > 9 : sp(n) <= max(3 ceil(n/2) + sp(ceil(n/2)),
+                            10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)).
+
+   By induction, we can prove that sp(n) <= 4n+6:
+   - it is clearly satisfied for n <= 9
+   - sp(n)-6 <= max(3 ceil(n/2) + sp(ceil(n/2))
+                     10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)) - 6
+              <= max(3 ceil(n/2) + 4 ceil(n/2),
+                     10 ceil(n/6) + 11 + 4 (2 floor((n+1)/6)+4)) [induction]
+              <= max(7*(n+1)/2,
+                     10*(n+5)/6 + 11 + 8*(n+1)/6 + 16)
+              <= max(7n/2+7/2, 3n + 110/3)
+              <= 7n/2+7/2 <= 4n for n > 66
+     and we can check by exhaustive search that sp(n) <= 4n+6 for n <= 66. */
 
 /* the following routines come from the irred-ntl package from Paul Zimmermann,
    (http://webloria.loria.fr/~zimmerma/irred/), who contributes them under
@@ -416,7 +463,7 @@ gf2x_mul_tc3_final_steps (unsigned long *c, const unsigned long *W1, long k, lon
 /*
   c must have space for 2n words.
   stk must have space for max( KarMem(n), 4k+2 + ToomMem(k+1))
-  where k = ceil(n/3). 3(n+2) should be enough.
+  where k = ceil(n/3).
   Requires n >= 17 (from condition k+3 <= 2*r).
  */
 
@@ -599,13 +646,12 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 
   c should not overlap the inputs.
 
-  stk must have space for sp(sa) = gf2x_toomuspace(sa) words, where
+  stk must have space for sp(sa) words, where
 
-    sp(sa) = 2*sa + 32 + gf2x_toomspace(sa/4 + 4)
-          >= 3*(2*ceil(n/2) + 2) + gf2x_toomspace(floor(n/2) + 3)
+    sp(sa) = 2*sa + 32 + ToomMem(sa/4 + 4)
 
-  and gf2x_toomspace(n) is the maximum space needed for the Toom-Cook routines
-  KarMul, Toom3Mul, Toom3wMul, Toom4Mul.
+  and ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 
   It is assumed that sa >= 33 so n >= 17.
 */
@@ -837,6 +883,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	s ^= W2[j] ^ W4[j - 3];	// next 3 are special
 	W2[j] = s;
     }
+    memcpy (c+4*k, W4, (sc - 4 * k) * sizeof(unsigned long));
 
 //  W2[j] = 0;                                  // Size(W2) = 2*rb + 4
     // but last word zero
@@ -864,21 +911,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 /* some alternate code can be found in git history */
     // Use the same final steps used by the other functions
-  for (j = 0; j < k; j++)
-    {						// first slice
-      unsigned long s = W4[j];
-      W2[j-k] ^= W1[j] ^ W2[j] ^ s;		// c[j+k] <- hi W0 + (W1+W2+W4)*y
-      W2[j+2*k] = s ^ W3[j + k];		// hi W3+y*W4
-    }
-  for (; j < 2*k; j++)
-    {						// Next r iterations
-      unsigned long s;
-      s = W2[j] ^ W3[j - k];			// Compute once, use twice
-      W2[j]  = s ^ W3[j];			// hi  (W2+W3)*y^2 + W3*y^3
-      W2[j-k] ^= W1[j] ^ s;			// Not using W4[j] here
-    }
-  for (long j = k; j < sc - 4 * k; j++)		// Last 2*r-k iterations
-    c[j+k] ^= c[j+4*k] = W4[j];			// Using and copying W4 here.
+    gf2x_mul_tc3_final_steps (c, W1, k, sc - 4 * k);
 }
 
 /*
@@ -904,27 +937,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 /*
   c must have space for 2n words and should not overlap the inputs.
-  stk must have space for sp(n) = gf2x_toomspace(n) words
+  stk must have space for sp(n) words where
 
-    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 5 + sp(floor(n/3) + 2)
+    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 5 + ToomMem(floor(n/3) + 2)
 
-  and  KarMem(7) = 21 is the maximal space required by KarMul.
-
-  A simpler bound on the memory required is 3*n + 18 (equality at n = 25):
-
-  * this is true for n < 8 since KarMulMem(n) = 3*ceil(n/2) +
-    KarMulMem(ceil(n/2)), which gives KarMulMem(2)=3, KarMulMem(3)=9,
-    KarMulMem(4)=9, KarMulMem(5)=18, KarMulMem(6)=18, KarMulMem(7)=21.
-    This is always <= 3*n+18.
-    * for n >= 8:
-      sp(n) <= 5*ceil(n/3) + 5 + sp(floor(n/3) + 2)
-            <= 5*ceil(n/3) + 5 + 3*(floor(n/3) + 2) + 18 [induction]
-            <= 5 * (n/3 + 2/3) + 5 + 3 * (n/3 + 2) + 18
-            <= 8/3 * n + 43/3 + 18
-            = 3 * n + 18 - (n-43)/3
-
-      We first check by exhaustive search that for 8 <= n < 43 we have
-      sp(n) <= 3*n+18, and it follows by induction for n >= 43.
+  where ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 */
 
 
@@ -1200,14 +1218,12 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 
 /*
   c must have space for 2n words and should not overlap the inputs.
-  stk must have space for sp(n) = gf2x_toomspace(n) words
+  stk must have space for sp(n) words where
 
-    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 3 + sp(ceil(n/3) + 1)
+    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 3 + ToomMem(ceil(n/3) + 1)
 
-  A simpler bound on the memory required is 3*n + 18, because
-  this sp(n) <=  5*ceil(n/3) + 5 + sp(floor(n/3) + 2), then look at the
-  comments around tc3w.
-
+  and ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 */
 
 #define MASK_HI ((~ (unsigned long) 0) << (GF2X_WORDSIZE >> 1))
@@ -1679,7 +1695,8 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     W3[j] = s;
     }
 
-  gf2x_mul_tc3x_final_steps (c, W1, k, 2*r);
+    // Use the same final steps used by the other functions
+  gf2x_mul_tc3_final_steps ((unsigned long *)c, (const unsigned long *)W1, 2*k, 4*r);
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
