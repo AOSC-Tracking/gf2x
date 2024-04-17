@@ -463,7 +463,7 @@ gf2x_mul_tc3_final_steps (unsigned long *c, const unsigned long *W1, long k, lon
 /*
   c must have space for 2n words.
   stk must have space for max( KarMem(n), 4k+2 + ToomMem(k+1))
-  where k = ceil(n/3). 3(n+2) should be enough.
+  where k = ceil(n/3).
   Requires n >= 17 (from condition k+3 <= 2*r).
  */
 
@@ -646,13 +646,12 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 
   c should not overlap the inputs.
 
-  stk must have space for sp(sa) = gf2x_toomuspace(sa) words, where
+  stk must have space for sp(sa) words, where
 
-    sp(sa) = 2*sa + 32 + gf2x_toomspace(sa/4 + 4)
-          >= 3*(2*ceil(n/2) + 2) + gf2x_toomspace(floor(n/2) + 3)
+    sp(sa) = 2*sa + 32 + ToomMem(sa/4 + 4)
 
-  and gf2x_toomspace(n) is the maximum space needed for the Toom-Cook routines
-  KarMul, Toom3Mul, Toom3wMul, Toom4Mul.
+  and ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 
   It is assumed that sa >= 33 so n >= 17.
 */
@@ -938,27 +937,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 /*
   c must have space for 2n words and should not overlap the inputs.
-  stk must have space for sp(n) = gf2x_toomspace(n) words
+  stk must have space for sp(n) words where
 
-    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 5 + sp(floor(n/3) + 2)
+    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 5 + ToomMem(floor(n/3) + 2)
 
-  and  KarMem(7) = 21 is the maximal space required by KarMul.
-
-  A simpler bound on the memory required is 3*n + 18 (equality at n = 25):
-
-  * this is true for n < 8 since KarMulMem(n) = 3*ceil(n/2) +
-    KarMulMem(ceil(n/2)), which gives KarMulMem(2)=3, KarMulMem(3)=9,
-    KarMulMem(4)=9, KarMulMem(5)=18, KarMulMem(6)=18, KarMulMem(7)=21.
-    This is always <= 3*n+18.
-    * for n >= 8:
-      sp(n) <= 5*ceil(n/3) + 5 + sp(floor(n/3) + 2)
-            <= 5*ceil(n/3) + 5 + 3*(floor(n/3) + 2) + 18 [induction]
-            <= 5 * (n/3 + 2/3) + 5 + 3 * (n/3 + 2) + 18
-            <= 8/3 * n + 43/3 + 18
-            = 3 * n + 18 - (n-43)/3
-
-      We first check by exhaustive search that for 8 <= n < 43 we have
-      sp(n) <= 3*n+18, and it follows by induction for n >= 43.
+  where ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 */
 
 
@@ -1234,14 +1218,12 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 
 /*
   c must have space for 2n words and should not overlap the inputs.
-  stk must have space for sp(n) = gf2x_toomspace(n) words
+  stk must have space for sp(n) words where
 
-    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 3 + sp(ceil(n/3) + 1)
+    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 3 + ToomMem(ceil(n/3) + 1)
 
-  A simpler bound on the memory required is 3*n + 18, because
-  this sp(n) <=  5*ceil(n/3) + 5 + sp(floor(n/3) + 2), then look at the
-  comments around tc3w.
-
+  and ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 */
 
 #define MASK_HI ((~ (unsigned long) 0) << (GF2X_WORDSIZE >> 1))
