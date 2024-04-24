@@ -1727,7 +1727,6 @@ gf2x_mul_tc3x (unsigned long *c, const unsigned long *a,
 
 /* PSHR(op)	op >> 64		*/
 /* PSHL(op)	op << 64		*/
-/* PMSKHI(op)	(op >> 64) << 64	*/
 /* PSH2(lop,rop) (lop<<64) | (rop>>64)	*/
 
 #if 1
