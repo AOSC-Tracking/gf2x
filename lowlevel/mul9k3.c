@@ -32,6 +32,9 @@
 /* All gf2x source files for lowlevel functions must include gf2x-small.h
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
+#ifdef USE_SSSE3
+#include <tmmintrin.h>
+#endif
 
 #if GF2X_WORDSIZE != 64
 #error "This code is for 64-bit only"
@@ -57,6 +60,20 @@ GF2X_FUNC(mul9k3_mul1) (unsigned long a, unsigned long b)
 #define PXOR4(op1, op2, op3, op4) PXOR(op1, PXOR3(op2, op3, op4))
 #define PXOR5(op1, op2, op3, op4, op5) PXOR(op1, PXOR4(op2, op3, op4, op5))
 #define PZERO    _mm_setzero_si128()
+
+#if 1
+#define PSHR(op) _mm_srli_si128((op), 8)
+#define PSHL(op) _mm_slli_si128((op), 8)
+#else
+#define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
+#define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
+#endif
+
+#ifdef USE_SSSE3
+#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
+#else
+#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#endif
 
 /* same as mul5, but stores a[4]*b[4] into {d,2} */
 GF2X_STORAGE_CLASS_mul5
@@ -111,11 +128,11 @@ void GF2X_FUNC(mul9k3_mul5c) (unsigned long *c, const unsigned long *a,
   __m128i co7 = PXOR(p20, t2);
 
   _mm_storeu_si128((__m128i*)(d),   p18); /* a[4] * b[4] */
-  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, _mm_slli_si128(co1, 8)));
-  _mm_storeu_si128((__m128i*)(c+2), PXOR3(ce2 ,  _mm_srli_si128(co1, 8) ,  _mm_slli_si128(co3, 8)));
-  _mm_storeu_si128((__m128i*)(c+4), PXOR3(ce4 ,  _mm_srli_si128(co3, 8) ,  _mm_slli_si128(co5, 8)));
-  _mm_storeu_si128((__m128i*)(c+6), PXOR3(ce6 ,  _mm_srli_si128(co5, 8) ,  _mm_slli_si128(co7, 8)));
-  _mm_storeu_si128((__m128i*)(c+8), PXOR(ce8 ,  _mm_srli_si128(co7, 8)));
+  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0 , PSHL(co1)));
+  _mm_storeu_si128((__m128i*)(c+2), PXOR(ce2 , PSH2(co3, co1)));
+  _mm_storeu_si128((__m128i*)(c+4), PXOR(ce4 , PSH2(co5, co3)));
+  _mm_storeu_si128((__m128i*)(c+6), PXOR(ce6 , PSH2(co7, co5)));
+  _mm_storeu_si128((__m128i*)(c+8), PXOR(ce8 , PSHR(co7)));
 }
 
 /* same as mul5, but assumes {d,2} contains a[4]*b[4] */
@@ -172,11 +189,11 @@ void GF2X_FUNC(mul9k3_mul5b) (unsigned long *c, const unsigned long *a,
   __m128i co5 = PXOR3(t0, t6, t8);
   __m128i co7 = PXOR(p20, t2);
 
-  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, _mm_slli_si128(co1, 8)));
-  _mm_storeu_si128((__m128i*)(c+2), PXOR3(ce2, _mm_srli_si128(co1, 8), _mm_slli_si128(co3, 8)));
-  _mm_storeu_si128((__m128i*)(c+4), PXOR3(ce4, _mm_srli_si128(co3, 8), _mm_slli_si128(co5, 8)));
-  _mm_storeu_si128((__m128i*)(c+6), PXOR3(ce6, _mm_srli_si128(co5, 8), _mm_slli_si128(co7, 8)));
-  _mm_storeu_si128((__m128i*)(c+8), PXOR(ce8, _mm_srli_si128(co7, 8)));
+  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, PSHL(co1)));
+  _mm_storeu_si128((__m128i*)(c+2), PXOR(ce2, PSH2(co3, co1)));
+  _mm_storeu_si128((__m128i*)(c+4), PXOR(ce4, PSH2(co5, co3)));
+  _mm_storeu_si128((__m128i*)(c+6), PXOR(ce6, PSH2(co7, co5)));
+  _mm_storeu_si128((__m128i*)(c+8), PXOR(ce8, PSHR(co7)));
 }
 
 /* (based on mul9k.c)
@@ -185,7 +202,7 @@ void GF2X_FUNC(mul9k3_mul5b) (unsigned long *c, const unsigned long *a,
 GF2X_STORAGE_CLASS_mul9
 void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b)
 {
-  unsigned long aa[5], bb[5], ab[10], ab5, ab6, ab7, ab8, ab9, d[2];
+  unsigned long aa[5], bb[5], middle[5], d[2];
 
     gf2x_mul4 (c+10, a+5, b+5);
     GF2X_FUNC(mul9k3_mul5c) (c, a, b, d); /* a[4]*b[4] is cached in d */
@@ -199,22 +216,22 @@ void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b
     bb[2] = b[2] ^ b[7];
     bb[3] = b[3] ^ b[8];
     bb[4] = b[4];
-    GF2X_FUNC(mul9k3_mul5b) (ab, aa, bb, d);
-    ab5 = ab[5] ^ c[5];
-    ab6 = ab[6] ^ c[6];
-    ab7 = ab[7] ^ c[7];
-    ab8 = ab[8] ^ c[8];
-    ab9 = ab[9] ^ c[9];
-    c[5] ^= ab[0] ^ c[0] ^ c[10];
-    c[6] ^= ab[1] ^ c[1] ^ c[11];
-    c[7] ^= ab[2] ^ c[2] ^ c[12];
-    c[8] ^= ab[3] ^ c[3] ^ c[13];
-    c[9] ^= ab[4] ^ c[4] ^ c[14];
-    c[10] ^= ab5 ^ c[15];
-    c[11] ^= ab6 ^ c[16];
-    c[12] ^= ab7 ^ c[17];
-    c[13] ^= ab8;
-    c[14] ^= ab9;
+    middle[0] = c[10] ^ c[5];
+    middle[1] = c[11] ^ c[6];
+    middle[2] = c[12] ^ c[7];
+    middle[3] = c[13] ^ c[8];
+    middle[4] = c[14] ^ c[9];
+    GF2X_FUNC(mul9k3_mul5b) (c+5, aa, bb, d);
+    c[5] ^= c[0] ^ middle[0];
+    c[6] ^= c[1] ^ middle[1];
+    c[7] ^= c[2] ^ middle[2];
+    c[8] ^= c[3] ^ middle[3];
+    c[9] ^= c[4] ^ middle[4];
+    c[10] ^= middle[0] ^ c[15];
+    c[11] ^= middle[1] ^ c[16];
+    c[12] ^= middle[2] ^ c[17];
+    c[13] ^= middle[3];
+    c[14] ^= middle[4];
 }
 
 

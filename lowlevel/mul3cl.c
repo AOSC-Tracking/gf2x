@@ -33,6 +33,9 @@
 /* All gf2x source files for lowlevel functions must include gf2x-small.h
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
+#ifdef USE_SSSE3
+#include <tmmintrin.h>
+#endif
 
 #if GF2X_WORDSIZE != 64
 #error "This code is for 64-bit only"
@@ -72,18 +75,38 @@ void gf2x_mul3 (unsigned long *c, const unsigned long *a, const unsigned long *b
   __m128i pp2 = GF2X_FUNC(mul3cl_mul1)(aa[2], bb[2]);
 
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))
+#define PZERO    _mm_setzero_si128()
+
+#if 1
+#define PSHR(op) _mm_srli_si128((op), 8)
+#define PSHL(op) _mm_slli_si128((op), 8)
+#else
+#define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
+#define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
+#endif
+
+#ifdef USE_SSSE3
+#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
+#else
+#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#endif
 
   __m128i ce0 = p0;
-  __m128i ce2 = PXOR(p0, PXOR(p1, PXOR(p2, pp1)));
+  __m128i ce2 = PXOR(PXOR(p0, p1), PXOR(p2, pp1));
   __m128i ce4 = p2;
 
-  __m128i co1 = PXOR(p0, PXOR(p1, pp2));
+  __m128i co1 = PXOR(PXOR(p0, p1), pp2);
   __m128i co3 = PXOR(pp0, PXOR(p1, p2));
 
-  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, _mm_slli_si128(co1, 8)));
-  _mm_storeu_si128((__m128i*)(c+2), PXOR(ce2, PXOR(_mm_srli_si128(co1, 8), _mm_slli_si128(co3, 8))));
-  _mm_storeu_si128((__m128i*)(c+4), PXOR(ce4, _mm_srli_si128(co3, 8)));
+  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, PSHL(co1)));
+  _mm_storeu_si128((__m128i*)(c+2), PXOR(ce2, PSH2(co3, co1)));
+  _mm_storeu_si128((__m128i*)(c+4), PXOR(ce4, PSHR(co3)));
+
 #undef PXOR
+#undef PZERO
+#undef PSHL
+#undef PSHR
+#undef PSH2
 }
 
 #endif  /* GF2X_MUL3_H_ */

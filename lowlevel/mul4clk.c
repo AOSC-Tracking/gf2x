@@ -61,8 +61,10 @@ GF2X_FUNC(mul4clk_mul2)(__m128i * t, __m128i ss1, __m128i ss2)
 GF2X_STORAGE_CLASS_mul4
 void gf2x_mul4 (unsigned long *c, const unsigned long *a, const unsigned long *b)
 {
-  __m128i ab[2];
-  __m128i lo[2], hi[2];
+  __m128i tmp[4];
+#define ab (tmp+1)
+#define lo (tmp)
+#define hi (tmp+2)
   __m128i a0 = _mm_loadu_si128((__m128i*)a);
   __m128i a2 = _mm_loadu_si128((__m128i*)(a+2));
   __m128i b0 = _mm_loadu_si128((__m128i*)b);
@@ -75,6 +77,9 @@ void gf2x_mul4 (unsigned long *c, const unsigned long *a, const unsigned long *b
   _mm_storeu_si128((__m128i*)(c + 2), PXOR(ab[0], PXOR(lo[0], middle)));
   _mm_storeu_si128((__m128i*)(c + 4), PXOR(ab[1], PXOR(hi[1], middle)));
   _mm_storeu_si128((__m128i*)(c + 6), hi[1]);
+#undef ab
+#undef hi
+#undef lo
 }
 #undef PXOR
 #undef PZERO

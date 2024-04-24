@@ -1,6 +1,6 @@
 /* This file is part of the gf2x library.
 
-   Copyright 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2015
+   Copyright 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2015, 2024
    Richard Brent, Pierrick Gaudry, Emmanuel Thome', Paul Zimmermann
 
    This program is free software; you can redistribute it and/or modify it
@@ -32,6 +32,9 @@
 /* All gf2x source files for lowlevel functions must include gf2x-small.h
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
+#ifdef USE_SSSE3
+#include <tmmintrin.h>
+#endif
 
 #if GF2X_WORDSIZE != 64
 #error "This code is for 64-bit only"
@@ -54,11 +57,22 @@ GF2X_FUNC(mul4cl1_mul1) (unsigned long a, unsigned long b)
 
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))
 #define PXOR3(op1, op2, op3) PXOR(op1, PXOR(op2, op3))
-#define PXOR4(op1, op2, op3, op4) PXOR(op1, PXOR3(op2, op3, op4))
-#define PXOR5(op1, op2, op3, op4, op5) PXOR(op1, PXOR4(op2, op3, op4, op5))
-#define PXOR6(op1, op2, op3, op4, op5, op6) PXOR(op1, PXOR5(op2, op3, op4, op5, op6))
-#define PXOR7(op1, op2, op3, op4, op5, op6, op7) PXOR(op1, PXOR6(op2, op3, op4, op5, op6, op7))
+#define PXOR5(op1, op2, op3, op4, op5) PXOR(PXOR(op1, op2), PXOR3(op3, op4, op5))
 #define PZERO    _mm_setzero_si128()
+
+#if 1
+#define PSHR(op) _mm_srli_si128((op), 8)
+#define PSHL(op) _mm_slli_si128((op), 8)
+#else
+#define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
+#define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
+#endif
+
+#ifdef USE_SSSE3
+#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
+#else
+#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#endif
 
 
 GF2X_STORAGE_CLASS_mul4
@@ -97,17 +111,17 @@ void gf2x_mul4 (unsigned long *c, const unsigned long *a, const unsigned long *b
   __m128i co5 = PXOR(t1, m5);
   __m128i co3 = PXOR5(co1, co5, m6, m7, m8);
 
-  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, _mm_slli_si128(co1, 8)));
-  _mm_storeu_si128((__m128i*)(c+2), PXOR3(ce2, _mm_srli_si128(co1, 8), _mm_slli_si128(co3, 8)));
-  _mm_storeu_si128((__m128i*)(c+4), PXOR3(ce4, _mm_srli_si128(co3, 8), _mm_slli_si128(co5, 8)));
-  _mm_storeu_si128((__m128i*)(c+6), PXOR(ce6, _mm_srli_si128(co5, 8)));
+  _mm_storeu_si128((__m128i*)(c),   PXOR(ce0, PSHL(co1)));
+  _mm_storeu_si128((__m128i*)(c+2), PXOR(ce2, PSH2(co3, co1)));
+  _mm_storeu_si128((__m128i*)(c+4), PXOR(ce4, PSH2(co5, co3)));
+  _mm_storeu_si128((__m128i*)(c+6), PXOR(ce6, PSHR(co5)));
 }
 
 #undef PXOR
 #undef PXOR3
-#undef PXOR4
 #undef PXOR5
-#undef PXOR6
-#undef PXOR7
 #undef PZERO
+#undef PSHL
+#undef PSHR
+#undef PSH2
 #endif  /* GF2X_MUL4_H_ */

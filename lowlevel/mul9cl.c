@@ -43,9 +43,9 @@
 
 #define PXOR(lop, rop) _mm_xor_si128((lop), (rop))
 #define PXOR3(op1, op2, op3) PXOR(op1, PXOR(op2, op3))
-#define PXOR4(op1, op2, op3, op4) PXOR(op1, PXOR3(op2, op3, op4))
+#define PXOR4(op1, op2, op3, op4) PXOR(PXOR(op1, op2), PXOR(op3, op4))
 #define PXOR5(op1, op2, op3, op4, op5) PXOR(op1, PXOR4(op2, op3, op4, op5))
-#define PXOR6(op1, op2, op3, op4, op5, op6) PXOR(op1, PXOR5(op2, op3, op4, op5, op6))
+#define PXOR6(op1, op2, op3, op4, op5, op6) PXOR(PXOR(op1, op2), PXOR4(op3, op4, op5, op6))
 #define PXOR7(op1, op2, op3, op4, op5, op6, op7) PXOR(op1, PXOR6(op2, op3, op4, op5, op6, op7))
 #define PZERO    _mm_setzero_si128()
 

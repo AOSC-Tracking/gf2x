@@ -38,8 +38,8 @@ GF2X_STORAGE_CLASS_mul9
 void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b)
 {
   unsigned long aa[9], bb[9];
-  unsigned long p0[6], p1[6], p2[6];
-  unsigned long pp0[6], pp1[6], pp2[6];
+  unsigned long p1[6];
+  unsigned long pp0[6], pp2[6];
   aa[0] = a[3]^a[6];
   aa[1] = a[4]^a[7];
   aa[2] = a[5]^a[8];
@@ -58,30 +58,24 @@ void gf2x_mul9 (unsigned long *c, const unsigned long *a, const unsigned long *b
   bb[6] = b[0]^b[3];
   bb[7] = b[1]^b[4];
   bb[8] = b[2]^b[5];
-  gf2x_mul3 (p0, a+0, b+0);
+  gf2x_mul3 (c, a+0, b+0);
   gf2x_mul3 (p1, a+3, b+3);
-  gf2x_mul3 (p2, a+6, b+6);
+  gf2x_mul3 (c+12, a+6, b+6);
   gf2x_mul3 (pp0, aa+0, bb+0);
-  gf2x_mul3 (pp1, aa+3, bb+3);
+  gf2x_mul3 (c+6, aa+3, bb+3);
   gf2x_mul3 (pp2, aa+6, bb+6);
-  c[0]  = p0[0];
-  c[1]  = p0[1];
-  c[2]  = p0[2];
-  c[3]  = p0[0]^p1[0]^pp2[0]       ^ p0[3];
-  c[4]  = p0[1]^p1[1]^pp2[1]       ^ p0[4];
-  c[5]  = p0[2]^p1[2]^pp2[2]       ^ p0[5];
-  c[6]  = p0[0]^p1[0]^p2[0]^pp1[0] ^ p0[3]^p1[3]^pp2[3];
-  c[7]  = p0[1]^p1[1]^p2[1]^pp1[1] ^ p0[4]^p1[4]^pp2[4];
-  c[8]  = p0[2]^p1[2]^p2[2]^pp1[2] ^ p0[5]^p1[5]^pp2[5];
-  c[9]  = pp0[0]^p1[0]^p2[0]       ^ p0[3]^p1[3]^p2[3]^pp1[3];
-  c[10] = pp0[1]^p1[1]^p2[1]       ^ p0[4]^p1[4]^p2[4]^pp1[4];
-  c[11] = pp0[2]^p1[2]^p2[2]       ^ p0[5]^p1[5]^p2[5]^pp1[5];
-  c[12] = p2[0]                    ^ pp0[3]^p1[3]^p2[3];
-  c[13] = p2[1]                    ^ pp0[4]^p1[4]^p2[4];
-  c[14] = p2[2]                    ^ pp0[5]^p1[5]^p2[5];
-  c[15] =                            p2[3];
-  c[16] =                            p2[4];
-  c[17] =                            p2[5];
+  c[6] ^= c[0]^p1[0]^c[12]        ^ c[3]^p1[3]^pp2[3];
+  c[7] ^= c[1]^p1[1]^c[13]        ^ c[4]^p1[4]^pp2[4];
+  c[8] ^= c[2]^p1[2]^c[14]        ^ c[5]^p1[5]^pp2[5];
+  c[9] ^= pp0[0]^p1[0]^c[12]       ^ c[3]^p1[3]^c[15];
+  c[10]^= pp0[1]^p1[1]^c[13]       ^ c[4]^p1[4]^c[16];
+  c[11]^= pp0[2]^p1[2]^c[14]       ^ c[5]^p1[5]^c[17];
+  c[3] ^= c[0]^p1[0]^pp2[0];
+  c[4] ^= c[1]^p1[1]^pp2[1];
+  c[5] ^= c[2]^p1[2]^pp2[2];
+  c[12]^=                          pp0[3]^p1[3]^c[15];
+  c[13]^=                          pp0[4]^p1[4]^c[16];
+  c[14]^=                          pp0[5]^p1[5]^c[17];
 }
 
 #endif  /* GF2X_MUL9_H_ */

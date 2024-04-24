@@ -32,6 +32,9 @@
 /* All gf2x source files for lowlevel functions must include gf2x-small.h
  * This is mandatory for the tuning mechanism. */
 #include "gf2x/gf2x-small.h"
+#ifdef USE_SSSE3
+#include <tmmintrin.h>
+#endif
 
 #if GF2X_WORDSIZE != 64
 #error "This code is for 64-bit only"
@@ -61,6 +64,20 @@ void gf2x_mul7 (unsigned long *c, const unsigned long *a, const unsigned long *b
 #define PXOR5(op1, op2, op3, op4, op5) PXOR(op1, PXOR4(op2, op3, op4, op5))
 #define PXOR6(op1, op2, op3, op4, op5, op6) PXOR(op1, PXOR5(op2, op3, op4, op5, op6))
 #define PZERO    _mm_setzero_si128()
+
+#if 1
+#define PSHR(op) _mm_srli_si128((op), 8)
+#define PSHL(op) _mm_slli_si128((op), 8)
+#else
+#define PSHL(op) _mm_unpacklo_epi64(PZERO, (op))
+#define PSHR(op) _mm_unpackhi_epi64((op), PZERO)
+#endif
+
+#ifdef USE_SSSE3
+#define PSH2(lop, rop) _mm_alignr_epi8((lop), (rop), 8)
+#else
+#define PSH2(lop, rop) (PSHL(lop) ^ PSHR(rop))
+#endif
     /* Montgomery formulae with 22 multiplications, see
      Five, Six, and Seven-Term {K}aratsuba-Like Formulae,
      IEEE Transactions on Computers, volume 54, number 3, p. 362-369, 2005 */
@@ -179,13 +196,13 @@ void gf2x_mul7 (unsigned long *c, const unsigned long *a, const unsigned long *b
     cc[9]  = PXOR5(p[12], p[19], t[4], t[6], t[9]);
     cc[11] = PXOR(p[2], t[0]);
 
-    _mm_storeu_si128((__m128i*)(c),    PXOR(cc[0] ,                           _mm_slli_si128(cc[1], 8)));
-    _mm_storeu_si128((__m128i*)(c+2),  PXOR(cc[2] , PXOR(_mm_srli_si128(cc[1], 8), _mm_slli_si128(cc[3], 8))));
-    _mm_storeu_si128((__m128i*)(c+4),  PXOR(cc[4] , PXOR(_mm_srli_si128(cc[3], 8), _mm_slli_si128(cc[5], 8))));
-    _mm_storeu_si128((__m128i*)(c+6),  PXOR(cc[6] , PXOR(_mm_srli_si128(cc[5], 8), _mm_slli_si128(cc[7], 8))));
-    _mm_storeu_si128((__m128i*)(c+8),  PXOR(cc[8] , PXOR(_mm_srli_si128(cc[7], 8), _mm_slli_si128(cc[9], 8))));
-    _mm_storeu_si128((__m128i*)(c+10), PXOR(cc[10], PXOR(_mm_srli_si128(cc[9], 8), _mm_slli_si128(cc[11], 8))));
-    _mm_storeu_si128((__m128i*)(c+12), PXOR(cc[12],  _mm_srli_si128(cc[11], 8)));
+    _mm_storeu_si128((__m128i*)(c),    PXOR(cc[0] , PSHL(cc[1])));
+    _mm_storeu_si128((__m128i*)(c+2),  PXOR(cc[2] , PSH2(cc[3], cc[1])));
+    _mm_storeu_si128((__m128i*)(c+4),  PXOR(cc[4] , PSH2(cc[5], cc[3])));
+    _mm_storeu_si128((__m128i*)(c+6),  PXOR(cc[6] , PSH2(cc[7], cc[5])));
+    _mm_storeu_si128((__m128i*)(c+8),  PXOR(cc[8] , PSH2(cc[9], cc[7])));
+    _mm_storeu_si128((__m128i*)(c+10), PXOR(cc[10], PSH2(cc[11], cc[9])));
+    _mm_storeu_si128((__m128i*)(c+12), PXOR(cc[12], PSHR(cc[11])));
 #undef PXOR
 #undef PXOR3
 #undef PXOR4
