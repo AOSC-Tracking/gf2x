@@ -159,7 +159,7 @@ if test x$hwdir = x ; then
      fi
     fi
     ;;
-   core2|opteron|x86_64|nocona|k10)
+   core2|opteron|x86_64|nocona|k10|core*)
     # Note: could set to something else if we have separate tuning files.
     if test "$gf2x_cv_cc_supports_pclmul" = "no" ; then
       hwdir=x86_64
@@ -192,11 +192,6 @@ if test x$hwdir = x ; then
      esac
     fi
     ;;
-   coreinhm) hwdir=x86_64;;
-   coreiwsm) hwdir=x86_64_pclmul ;;
-   coreisbr) hwdir=x86_64_pclmul ;;
-   coreiibr) hwdir=x86_64_pclmul ;;
-   coreihwl) hwdir=coreihwl ;;
    armv7l) hwdir=armv7l ;;
    neon) hwdir=armv7l ;;
    # TODO: add bobcat, bulldozer.
@@ -206,7 +201,7 @@ else
  AC_MSG_NOTICE([Using supplied hwdir value $hwdir])
 fi
 case "$hwdir" in
- x86_64*|coreihwl)
+ x86_64*|core*)
     if test "$gf2x_cv_cc_supports_sse2" = "no" ; then
       # this is only if we've been given an explicit --disable-sse2
       hwdir=x86_64_nosse
