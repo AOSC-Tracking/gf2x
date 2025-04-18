@@ -250,7 +250,7 @@ checks on osx system:
  
 # freebsd has clang by default, I see no compelling reason to test
 # primarily gcc. Sure, we may want to do both.
-checks on freebsd13.3 system with clang:
+checks on freebsd14.2 system with clang:
   <<: *common-template
   stage: thorough
   # do not start it prematurely, in case previous jobs failed
@@ -259,9 +259,9 @@ checks on freebsd13.3 system with clang:
     - freebsd-tanker
   script:
     - make -C ci/ci/utilities/tanker
-    - ci/ci/50-libvirt-wrap-tests.sh freebsd:13.3 ci/ci/40-testsuite.sh
+    - ci/ci/50-libvirt-wrap-tests.sh freebsd:14.2 ci/ci/40-testsuite.sh
 
-checks on 32-bit freebsd13.3 system with clang:
+checks on freebsd13.5 system with clang:
   <<: *common-template
   stage: thorough
   # do not start it prematurely, in case previous jobs failed
@@ -270,5 +270,16 @@ checks on 32-bit freebsd13.3 system with clang:
     - freebsd-tanker
   script:
     - make -C ci/ci/utilities/tanker
-    - ci/ci/50-libvirt-wrap-tests.sh freebsd:13.3?arch=i386 ci/ci/40-testsuite.sh
+    - ci/ci/50-libvirt-wrap-tests.sh freebsd:13.5 ci/ci/40-testsuite.sh
+
+checks on 32-bit freebsd13.5 system with clang:
+  <<: *common-template
+  stage: thorough
+  # do not start it prematurely, in case previous jobs failed
+  # needs: []
+  tags:
+    - freebsd-tanker
+  script:
+    - make -C ci/ci/utilities/tanker
+    - ci/ci/50-libvirt-wrap-tests.sh freebsd:13.5?arch=i386 ci/ci/40-testsuite.sh
 
