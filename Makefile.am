@@ -111,8 +111,6 @@ EXTRA_DIST+=gf2x/gf2x-impl.h
 EXTRA_DIST+=version.sh.in
 EXTRA_DIST+=BUGS
 EXTRA_DIST+=already_tuned
-EXTRA_DIST+=config/configfsf.sub
-EXTRA_DIST+=config/configfsf.guess
 EXTRA_DIST+=toom-gpl-placeholder.c
 EXTRA_DIST+=check-gf2x-version.c
 
