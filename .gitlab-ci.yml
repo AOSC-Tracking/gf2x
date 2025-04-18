@@ -224,7 +224,7 @@ checks with icc:
 # #
 # # # very slow machines run with the shell executor anyway.
 # # # 00-prepare-shell.sh can only check if software is present.
-run on very slow machines:
+checks on very slow machines:
   <<: *common-template
   stage: early
   needs: []
