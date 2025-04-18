@@ -1,3 +1,4 @@
 no-distribute.txt
 wipeout-autotools
 README.git-tree
+rewrite-copyrights.sh
