@@ -13,7 +13,7 @@
     placeholder, the GNU Lesser General Public License as published by
     the Free Software Foundation; either version 2.1 of the License, or
     (at your option) any later version.
-   
+
    This program is distributed in the hope that it will be useful, but WITHOUT
    ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
    FITNESS FOR A PARTICULAR PURPOSE.  See the license text for more details.
@@ -31,6 +31,8 @@
 #include <limits.h>
 #include <string.h>
 
+// #define DEBUG
+
 /* from https://www.gnu.org/software/autoconf/manual/autoconf-2.60/html_node/Particular-Functions.html */
 #if HAVE_ALLOCA_H
 # include <alloca.h>
@@ -45,6 +47,9 @@
 # include <stddef.h>
 void *alloca (size_t);
 #endif
+#ifdef DEBUG
+#include <stdio.h>
+#endif
 
 #include "gf2x.h"
 #include "gf2x/gf2x-impl.h"
@@ -52,7 +57,60 @@ void *alloca (size_t);
 /* We need gf2x_addmul_1_n */
 #include "gf2x/gf2x-small.h"
 
+#if (defined(DEBUG))
+#define ASSERT_DBG(x) ASSERT(x)
+#else
+#define ASSERT_DBG(x)
+#endif
+
 const char * gf2x_toom_gpl_status="GPL-licensed GF2X";
+
+/* Analysis of the maximal memory usage needed by functions in this file.
+   Since all functions do call recursively gf2x_mul_toom(), we have to do
+   a global analysis, since for example gf2x_toom_tc3 might call recursively
+   gf2x_toom_tc3x.
+
+   Each function requires an auxiliary memory of the form:
+
+   sp(n) = a(n) + sp(b(n))
+
+   where a(n) and b(n) depend on the given function, and are detailed in the
+   header of each function.
+
+   Hardcoded:      sp(n) = 0 for n <= 9
+   Karatsuba:      sp(n) <= 3 ceil(n/2) + sp(ceil(n/2))
+   gf2x_toom_tc3:  sp(n) <= 4 ceil(n/3) + 2 + sp(ceil(n/3)+1)
+   gf2x_toom_tc3w: sp(n) <= 5 ceil(n/3) + 5 + sp(floor(n/3)+2)
+   gf2x_toom_tc3h: sp(n) <= 5 ceil(n/3) + 3 + sp(ceil(n/3)+1)
+   gf2x_toom_tc3x: sp(n) <= 10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)
+   (gf2x_toom_tc3x_internal requires 10 ceil(n/6) + 10 locally, but there
+   is a +1 due to the 128-bit alignement in gf2x_toom_tc3x).
+
+   We clearly see that the memory needed by gf2x_toom_tc3 is less than that
+   needed by gf2x_toom_tc3h, and since ceil(n/3)+1 <= floor(n/3)+2, that needed
+   by gf2x_toom_tc3h is less than that needed by gf2x_toom_tc3w.
+
+   Now 5 ceil(n/3) + 5 <= 10 ceil(n/6) + 11, and
+   floor(n/3) + 2 <= 2 floor((n+1)/6) + 3, thus the memory needed by
+   gf2x_toom_tc3w is less than that needed by gf2x_toom_tc3x_internal.
+
+   We also have that for n <= 9, we use a hard-coded version, with sp(n) = 0.
+   In summary:
+   for n <= 9: sp(n) = 0
+   for n > 9 : sp(n) <= max(3 ceil(n/2) + sp(ceil(n/2)),
+                            10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)).
+
+   By induction, we can prove that sp(n) <= 4n+6:
+   - it is clearly satisfied for n <= 9
+   - sp(n)-6 <= max(3 ceil(n/2) + sp(ceil(n/2))
+                     10 ceil(n/6) + 11 + sp(2 floor((n+1)/6) + 4)) - 6
+              <= max(3 ceil(n/2) + 4 ceil(n/2),
+                     10 ceil(n/6) + 11 + 4 (2 floor((n+1)/6)+4)) [induction]
+              <= max(7*(n+1)/2,
+                     10*(n+5)/6 + 11 + 8*(n+1)/6 + 16)
+              <= max(7n/2+7/2, 3n + 110/3)
+              <= 7n/2+7/2 <= 4n for n > 66
+     and we can check by exhaustive search that sp(n) <= 4n+6 for n <= 66. */
 
 /* the following routines come from the irred-ntl package from Paul Zimmermann,
    (http://webloria.loria.fr/~zimmerma/irred/), who contributes them under
@@ -187,8 +245,8 @@ static unsigned long DivOnePlusX2(unsigned long * c, long n)
 /********************************************************************
  * Below this line, experimental code
  * (C) 2007 Marco Bodrato <optimaltoom@bodrato.it>
- * This code is released under the GPL 2.0 license, or any later version.
- * Modified by Paul Zimmermann, April 2007.
+ * This code is released under the GPL 3.0 license, or any later version.
+ * Modified by Paul Zimmermann, April 2007; by Marco Bodrato, March 2024.
  *
  * Reference: http://bodrato.it/papers/#WAIFI2007
  *
@@ -361,6 +419,7 @@ W1 == ( c4 + c3 + c2 + c1 )  \\ check
 W3 = ( W3 + W1 ) / (y*(y+1))
 W3 == ( c3 )  \\ check
 
+\\ last steps mixed i the function gf2x_mul_tc3_final_steps 
 W1 = W1 + W4 + W2
 W1 == ( c1 )  \\ check
 
@@ -373,10 +432,39 @@ quit;
 
  */
 
+static void
+gf2x_mul_tc3_final_steps (unsigned long *c, const unsigned long *W1, long k, long rr)
+{
+  unsigned long *W2 = c + 2 * k;
+  const unsigned long *W3 = W1 + 2 * k;
+  unsigned long *W4 = c + 4 * k;
+  long j;
+
+  ASSERT_DBG (k <= rr);
+
+/* some alternate code can be found in git history */
+  for (j = 0; j < k; j++)
+    {					// first slice
+      unsigned long s = W4[j];
+      W2[j-k] ^= W1[j] ^ W2[j] ^ s;	// c[j+k] <- hi W0 + (W1+W2+W4)*y
+      W4[j] = s ^ W3[j + k];
+    }
+  for (; j < 2*k; j++)
+    {					// Next k iterations
+      unsigned long s;
+      s = W2[j] ^ W3[j - k];		// Compute once, use twice
+      W2[j]  = s ^ W3[j];		// hi  (W2+W3)*y^2 + W3*y^3
+      W2[j-k] ^= W1[j] ^ s;		// Not using W4[j] here
+    }
+  for (long j = k; j < rr; j++)		// Last 2*r-k iterations
+    c[j+k] ^= c[j+4*k];			// Using W4==c+4*k here.
+}
+
 /*
   c must have space for 2n words.
-  stk must have space for max( KarMem(n), 5k+2 + ToomMem(k+1))
+  stk must have space for max( KarMem(n), 4k+2 + ToomMem(k+1))
   where k = ceil(n/3).
+  Requires n >= 17 (from condition k+3 <= 2*r).
  */
 
 void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
@@ -390,6 +478,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     unsigned long *W2 = c + 2 * k;
     unsigned long *W3 = stk + 2 * k;
     unsigned long *W4 = c + 4 * k;
+    unsigned long *tmp = stk + 4 * k + 2;
 
     assert(c != a);
     assert(c != b);
@@ -451,28 +540,28 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 
 /* W3 = W2 * W3                \\ C(y+1) */
 /* W2 = W0 * W4                \\ C(y) */
-    gf2x_mul_toom(W3, W2 + 2, c + k + 1, k + 1, stk + 5 * k + 2);	/* W3 : 2*k+1 */
+    gf2x_mul_toom(W3, W2 + 2, c + k + 1, k + 1, tmp);	/* W3 : 2*k+1 */
 
     /* {c, k+1}: a0+x*a1+x^2*a2, {c+k+1, k+1}: a0+(1+x)*a1+(1+x^2)*a2,
        {c+2k+2,k+1}: b0+(1+x)*b1+(1+x^2)*b2,
        {c+4k, k+1}: b0+x*b1+x^2*b2, {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
 
-    gf2x_mul_toom(W2, W0, W4 + 2, k + 1, stk + 4 * k + 3);
+    gf2x_mul_toom(W2, W0, W4 + 2, k + 1, tmp);
 
     cy = W4[0];			/* contains at most 3 bits */
-    ASSERT(cy <= 7);
+    ASSERT_DBG(cy <= 7);
 
     /* {c, k+1}: a0+x*a1+x^2*a2, {c+2k, 2k+2}: C(x),
        {c+4k, k+1}: b0+x*b1+x^2*b2, {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
 
 /* W4 = a2 * b2                \\ C(\infty) */
 /* W0 = a0 * b0                \\ C(0) */
-    gf2x_mul_toom(W0, a, b, k, stk + 4 * k + 3);	/* W0 : 2*k */
+    gf2x_mul_toom(W0, a, b, k, tmp);	/* W0 : 2*k */
 
     /* {c, 2k}: C(0), {c+2k, 2k+2}: C(x),
        {c+4k, k+1}: b0+x*b1+x^2*b2, {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
 
-    gf2x_mul_toom(W4, a + 2 * k, b + 2 * k, r, stk + 4 * k + 3);	/* W4 : 2*r */
+    gf2x_mul_toom(W4, a + 2 * k, b + 2 * k, r, tmp);	/* W4 : 2*r */
 
     /* {c, 2k}: C(0), {c+2k, 2k}+cy: C(x),
        {c+4k, 2r}: C(Inf), {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x) */
@@ -485,7 +574,7 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     W3[2 * k] ^= cy;
     /* now W3 has at most 2k words + 1 bit, which can be non-zero only
        if r = k one most significant bit from a2 and b2 is set. */
-    ASSERT(W3[2 * k] <= 1);
+    ASSERT_DBG(W3[2 * k] <= 1);
 
     /* {c, 2k}: C(0), {c+2k, 2k}+cy: C(x),
        {c+4k, 2r}: C(Inf), {stk, 2k}: C(1), {stk+2k,2k+2}: C(1+x)+C(x) */
@@ -514,20 +603,13 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
     W3[2 * k - 1] |= W3[2 * k] << (GF2X_WORDSIZE - 1);
     DivOnePlusX(W3, 2 * k);
 
-/* W1 = W1 + W4 */
-    Add(W1, W1, W4, 2 * r);
-
-    /* perform simultaneously W1 <- W1 + W2, W2 <- W2 + W3,
-       and {c + k, 4k} <- {c + k, 4k} + {W1, 4k} */
-    Add3(c + k, W1, W2, k);
-    Add4(W2, W1 + k, W2 + k, W3, k);
-    Add3(W2 + k, W3, W3 + k, k);
-    Add(W4, W4, W3 + k, k);
+    // Use the same final steps used by the other functions
+    gf2x_mul_tc3_final_steps (c, W1, k, 2*r);
 
 /* C == W4*x^4+ W3*x^3+ W2*x^2+ W1*x + W0 \\ check */
 
     /* assume 5*k <= 2*n = 4*k + 2*r, i.e., k <= 2*r, which is true for n >= 8 */
-    ASSERT(k <= 2 * r);
+    ASSERT_DBG(k <= 2 * r); // We already tested (k + 3 <= 2 * r)
 }
 
 /*
@@ -564,13 +646,12 @@ void gf2x_mul_tc3(unsigned long *c, const unsigned long *a,
 
   c should not overlap the inputs.
 
-  stk must have space for sp(sa) = gf2x_toomuspace(sa) words, where
+  stk must have space for sp(sa) words, where
 
-    sp(sa) = 2*sa + 32 + gf2x_toomspace(sa/4 + 4)
-          >= 4*(2*ceil(n/2) + 3) + gf2x_toomspace(floor(n/2) + 3)
+    sp(sa) = 2*sa + 32 + ToomMem(sa/4 + 4)
 
-  and gf2x_toomspace(n) is the maximum space needed for the Toom-Cook routines
-  KarMul, Toom3Mul, Toom3wMul, Toom4Mul.
+  and ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 
   It is assumed that sa >= 33 so n >= 17.
 */
@@ -587,7 +668,6 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     long n = (sa + 1) / 2;	// Assume sb == n == ceil(sa/2)
     long k = (n + 1) / 2;	// ceil(n/2)
-    long d = n & 1;		// d = odd(n) = 2k - n, n = 2k - d
     long rb = n - k;		// Size(b1) = k - d
     long ra = sa - 3 * k;	// Size(a3) = ra = k - 2d - odd(sa)
     long sc = sa + n;		// Size(c) = 6k - 3d - odd(sa)
@@ -604,12 +684,14 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
     unsigned long *W1 = stk;
     unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
-    unsigned long *W3 = W1 + k2;
+    unsigned long *W3 = W1 + 2*k;
     unsigned long *W4 = W3 + k2;	// But not W4 as W2 too large
-    unsigned long *W5 = W4 + k2;	// W5 is synonymous with W3 in
-    // Bodrato's paper
-    stk += 4 * k2;		// 4 temporaries of size k2
+    unsigned long *W5 = W2 + k + 3 + (1^k&1);	// W5 is synonymous with W3 in
+    // Bodrato's mul-tc3.c, here it is the high half of {W2, k2}.
+    // + (1^k&1) is there to preserve parity in alignment, is it worth doing?
+    stk += k2 + 2*n;		// k2 (W3), 2k (W1), 2rb (W4)
 
+    ASSERT_DBG(stk == W4 + 2*rb);
     unsigned long s, t;
     long j;
 
@@ -641,16 +723,15 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     for (j = 0; j < ra; j++) {
 	W5[j] = a3[j] ^ a2[j] ^ a1[j] ^ a0[j];
-	W2[j] = b1[j] ^ b0[j];
     }
-
-    for (; j < rb; j++) {
-	W5[j] = a2[j] ^ a1[j] ^ a0[j];	// No a3[j] here
-	W2[j] = b1[j] ^ b0[j];
-    }
-
     for (; j < k; j++) {
 	W5[j] = a2[j] ^ a1[j] ^ a0[j];
+    }
+
+    for (j = 0; j < rb; j++) {
+	W2[j] = b1[j] ^ b0[j];
+    }
+    for (; j < k; j++) {
 	W2[j] = b0[j];		// No b1[j] here
     }
 
@@ -663,7 +744,7 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 // W0 = a3*y^3 + a2*y^2 + a1*y == A(y) - a0     // Size(W0) := k+3-d (at most)
 
-    W0[0] = 0;
+    /* W0[0] = 0; */
     W0[1] = a1[0];
     W0[2] = a2[0] ^ a1[1];
 
@@ -685,8 +766,9 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
     for (j = k; j < rb + 3; j++)	// rb == k-d so rb+3 == k+3-d
 	W5[j] = 0;
 
-    W5[0] ^= W0[0];
-    W0[0] ^= a0[0];
+    /* W5[0] ^= W0[0]; */
+    /* W0[0] ^= a0[0]; */
+    W0[0] = a0[0];
 
     t = 0;
     for (j = 1; j < ra; j++)	// Usual case, ra-1 iterations
@@ -748,12 +830,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
     if (ra < rb) {
 	for (j = 0; j < ra; j++)	// W5 := a3 padded to
-	    W5[j] = a3[j];	// size rb > ra
+	    W0[j] = a3[j];	// size rb > ra
 
 	for (; j < rb; j++)
-	    W5[j] = 0;		// Size(W5) := rb
+	    W0[j] = 0;		// Size(W5) := rb
 
-	gf2x_mul_toom(W4, W5, b1, rb, stk);	// Size(W4) := 2*rb
+	gf2x_mul_toom(W4, W0, b1, rb, stk);	// Size(W4) := 2*rb
     }
 
     else
@@ -776,16 +858,14 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	W2[j] = s ^ W0[j];	// other sizes 2*rb + 4
     }				// ignoring known zeros
 
-    for (; j < 2 * rb + 4; j++)
-	W3[j] ^= W2[j];		// Last 4 - 2*d iterations
+    W3[j] ^= W2[j];		// Last iteration
 
     ASSERT(W2[0] == 0);		// Division should be exact
 
 // W2 = W2/y + W3
 
-    for (j = 0; j < 2 * rb + 3; j++)
+    for (j = 0; j < 2 * k; j++)
 	W2[j] = W2[j + 1] ^ W3[j];
-    W2[j] = W3[j];		// Size(W2) := 2*rb + 4
 
 // W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
 
@@ -798,10 +878,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 	W2[j] = s;
     }
 
-    for (; j < 2 * rb + 3; j++) {
+    ASSERT_DBG(2*k <= 2*rb + 3);
+    for (; j < 2 * k; j++) {
 	s ^= W2[j] ^ W4[j - 3];	// next 3 are special
 	W2[j] = s;
     }
+    memcpy (c+4*k, W4, (sc - 4 * k) * sizeof(unsigned long));
 
 //  W2[j] = 0;                                  // Size(W2) = 2*rb + 4
     // but last word zero
@@ -809,81 +891,34 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 // W1 += W0 == c1 + c2 + c3 + c4
 // W3 += W1 == c3*y*(1+y)
 
-    for (j = 0; j < 2 * k; j++) {
+    for (long j = 0; j < 2 * k; j++) {
 	unsigned long s;
 	s = W0[j] ^ W1[j];
 	W1[j] = s;		// Size(W0) = Size(W1) = 2*k
 	W3[j] ^= s;		// Size(W3) = 2*rb + 4 > 2*k
     }
 
-    ASSERT(W3[0] == 0);		// Next division exact
+    ASSERT_DBG(W3[0] == 0);		// Next division exact
 
 // W3 = W3/(y + y^2) == c3
 
-    for (j = 0, s = 0; j < 2 * rb + 3; j++) {
+    for (j = 0, s = 0; j < 2 * k; j++) {
 	s ^= W3[j + 1];
 	W3[j] = s;
     }
 // W3[j] = 0;
-    ASSERT(s == 0);		// Division exact
-    // Size(W3) := 2*rb + 2
+    // Size(W3) := k + rb
 
-// W1 += W2 + W4 == c1                          // Size(W4) == 2*rb
-// W2 += W3      == c2                          //  <= Size(W1) == 2*k
-    //  <= Size(W3) == 2*rb + 2
-    //  <  Size(W2) == 2*rb + 3
-    for (j = 0; j < 2 * rb; j++) {	// Usual case
-	unsigned long s;
-	s = W2[j];
-	W1[j] ^= s ^ W4[j];
-	W2[j] = s ^ W3[j];
-    }
-
-    for (; j < 2 * k; j++) {	// Next 2*d iterations
-	unsigned long s;
-	s = W2[j];
-	W1[j] ^= s;		// No W4[j] here
-	W2[j] = s ^ W3[j];
-    }
-
-    for (; j < 2 * rb + 2; j++) {	// Next 2*(1-d) iterations
-	unsigned long s;
-	s = W2[j];
-	W1[j] = s;		// Extending size of W1
-	W2[j] = s ^ W3[j];
-    }
-    W1[j] = W2[j];		// Size(W1) := 2*rb + 3
-    // Size(W2)  = 2*rb + 3
-
-// c = W0 + W1*y + W2*y^2 + W3*y^3 + W4*y^4
-// We already have
-// W0[j] == c[j] for j = 0 .. 2*k-1 because W0 = c, and
-// W2[j] == c[j] for j = 2*k .. 2*k+2*rb+2 because W2 = c + 2*k
-
-    ASSERT(3 - 2 * d + 4 * k <= sc);
-
-    for (j = 0; j < 3 - 2 * d; j++)	// 3 - 2*d words of W2
-	c[j + 4 * k] ^= W4[j];	// overlap the W4 region
-
-    for (; j < sc - 4 * k; j++)	// Copy rest of W4
-	c[j + 4 * k] = W4[j];	// Here c was undefined
-
-    ASSERT(2 * rb + 3 + k <= sc);
-
-    for (j = 0; j < 2 * rb + 3; j++)
-	c[j + k] ^= W1[j];
-
-    ASSERT(2 * rb + 2 + 3 * k <= sc);	// True if n >= 6 so need
-    // GF2X_MUL_TOOMU_THRESHOLD >= 6
-    for (j = 0; j < 2 * rb + 2; j++)
-	c[j + 3 * k] ^= W3[j];
-
+/* some alternate code can be found in git history */
+    // Use the same final steps used by the other functions
+    gf2x_mul_tc3_final_steps (c, W1, k, sc - 4 * k);
 }
 
 /*
  * Below this line, experimental code
  * (C) 2007 Richard Brent <trinom@rpbrent.com>
- * This code is released under the GPL 2.0 license, or any later version.
+ * This code is released under the GPL 3.0 license, or any later version.
+ * Modified by Marco Bodrato, March 2024.
  *
  * Based on Marco Bodrato's mul-tc3.c but with full-word aligned
  * operations to reduce overheads.
@@ -902,296 +937,12 @@ void gf2x_mul_tc3u(unsigned long * c, const unsigned long * a, long sa,
 
 /*
   c must have space for 2n words and should not overlap the inputs.
-  stk must have space for sp(n) = gf2x_toomspace(n) words
+  stk must have space for sp(n) words where
 
-    sp(n) = (n lt 8) ? KarMem(7) : 8*(n/3 + 3) + sp(n/3 + 2)
+    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 5 + ToomMem(floor(n/3) + 2)
 
-  and  KarMem(7) = 19 is the space required by KarMul.
-
-  A simpler bound on the memory required is 5*n + 17 (equality at n = 19).
-*/
-
-
-#if 0
-void gf2x_mul_tc3w(unsigned long * c, const unsigned long * a, const unsigned long * b,
-	      long n, unsigned long * stk)
-{
-    long k = (n + 2) / 3;	// size of a0, a1, b0, b1
-    long r = n - 2 * k;		// size of a2, b2
-    long d = (r < k) ? 1 : 0;	// 1 if r < k, 0 otherwise
-    long kd = k - d;
-
-    const unsigned long *a0 = a;	// Aliases for three parts of a
-    const unsigned long *a1 = a + k;
-    const unsigned long *a2 = a + 2 * k;
-    const unsigned long *b0 = b;	// Ditto for b
-    const unsigned long *b1 = b + k;
-    const unsigned long *b2 = b + 2 * k;
-
-    long k2 = 2 * (k + 2);	// Size of temporary arrays
-
-    unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
-    unsigned long *W1 = stk;
-    unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
-    unsigned long *W3 = W1 + k2;
-    unsigned long *W4 = W3 + k2;	// But not W4 as W2 too large
-    unsigned long *W5 = W4 + k2;	// W5 is synonymous with W3 in
-    // Bodrato's mul-tc3.c
-    stk += 4 * k2;		// 4 temporaries of size k2
-
-    long j;
-    unsigned long s, u2, v2;
-
-// In the comments y = x**w where w = wordlength = NTL_BITS_PER_LONG
-// y can be thought of as a w-bit shift operator.
-// Bodrato's code corresponds to w = 1, which minimises the size of
-// the arguments in the recursive calls, but requires a lot of fiddly
-// bit-operations.  By choosing w = 32 or 64 we simplify the coding
-// and obtain opportunities for loop optimisation. Both methods have
-// the same asymptotic complexity O(n**(ln(5)/ln(3))) = O(n**1.464).
-
-// We try to combine loops as far as possible to reduce overheads and memory
-// references. This often means splitting a loop into the "usual" case and
-// "special" cases at the start or end, due to different size arrays etc.
-
-// In the comments " + " means addition in GF(2) and " ^ " means
-// exponentiation.
-
-// Evaluation phase                                Size is (max) size in words
-
-// W0 = a1*y + a2*y^2 == A(y) - a0 == A(1+y) - A(1)
-// W4 = b1*y + b2*y^2 == B(y) - b0 == B(1+y) - B(1)
-// W5 = a0 + a1 + a2 == A(1)
-// W2 = b0 + b1 + b2 == B(1)
-
-    W0[0] = W4[0] = 0;
-    W0[1] = a1[0];
-    W4[1] = b1[0];		// No a2, b2 here
-    W5[0] = a0[0] ^ a1[0] ^ (u2 = a2[0]);
-    W2[0] = b0[0] ^ b1[0] ^ (v2 = b2[0]);
-    for (j = 1; j < r; j++)	// Next r-1 iterations
-    {				// This is the usual case
-	unsigned long u1, v1;
-	W0[j + 1] = (u1 = a1[j]) ^ u2;	// Size(a1) = Size(b1) = k
-	W4[j + 1] = (v1 = b1[j]) ^ v2;
-	W5[j] = a0[j] ^ u1 ^ (u2 = a2[j]);	// Size(a2) = Size(b2) = r
-	W2[j] = b0[j] ^ v1 ^ (v2 = b2[j]);
-    }
-    for (; j < k; j++)		// Last iterations for W5, W2
-    {
-	W0[j + 1] = a1[j];	// Omit a2, b2 here
-	W4[j + 1] = b1[j];
-	W5[j] = a0[j] ^ a1[j];	// Size(W5) := k
-	W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
-    }
-    W0[k + 1] = W4[k + 1] = 0;	// In case r == k
-    W0[r + 1] ^= a2[r - 1];	// Size(W0) := kd+2
-    W4[r + 1] ^= b2[r - 1];	// Size(W4) := kd+2
-
-// Recursive calls mixed with further evaluation
-// There are 5 recursive calls with sizes at most k+2.
-// Thus it is necessary that n > 4 (but we assume that
-// Karatsuba's method or some other method will be used
-// for very small n, say n < GF2X_MUL_TOOMW_THRESHOLD).
-
-// W1 = W2 * W5 == C(1)
-
-    gf2x_mul_toom(W1, W2, W5, k, stk);	// Size(W1) := 2*k
-
-// W5 += W0 == A(1+y)                           // Size(W5) < Size(W0)
-// W2 += W4 == B(1+y)                           // Size(W2) < Size(W4)
-// W0 += a0 == A(y)                             // Size(W0) > Size(a0)
-// W4 += b0 == B(y)                             // Size(W4) > Size(b0)
-
-    for (j = 0; j < k; j++)	// First k iterations
-    {
-	unsigned long u, v;
-	W5[j] ^= (u = W0[j]);
-	W2[j] ^= (v = W4[j]);
-	W0[j] = u ^ a0[j];
-	W4[j] = v ^ b0[j];
-    }
-
-    for (; j < kd + 2; j++)	// Last 2-d iterations
-    {
-	W5[j] = W0[j];		// Size(W5) := kd+2
-	W2[j] = W4[j];		// Size(W2) := kd+2
-    }
-
-// W3 = W2 * W5 == C(1+y)
-
-// Output argument in recursive call must differ from inputs.
-// That is why we need both W3 and W5.
-
-// ASSERT ((kd+2) <= (n/3 + 2));                // Explaining the space bound
-
-    gf2x_mul_toom(W3, W2, W5, kd + 2, stk);	// Size(W3) := 2*kd + 4
-
-// W2 = W0 * W4 == C(y)
-
-    gf2x_mul_toom(W2, W0, W4, kd + 2, stk);	// Size(W2) := 2*kd + 4
-
-// W0 = a0 * b0 == c0 == C(0/1) == C(0)
-
-    gf2x_mul_toom(W0, a0, b0, k, stk);	// Size(W0) := 2*k
-    // so c[0..(2k-1)] defined
-// W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
-
-    gf2x_mul_toom(W4, a2, b2, r, stk);	// Size(W4) := 2*r
-
-// Interpolation phase
-
-// W3 += W2 == c1 + c2 + c3*(1 + y + y^2) + c4
-// W2 += W0 == C(y) + C(0)
-
-    for (j = 0; j < 2 * k; j++) {	// First 2*k iterations
-	s = W2[j];
-	W3[j] ^= s;		// Size(W0) = 2*k
-	W2[j] = s ^ W0[j];	// other sizes 2*kd + 4
-    }
-
-    for (; j < 2 * kd + 4; j++)
-	W3[j] ^= W2[j];		// Last 4 - 2*d iterations
-
-// ASSERT (W2[0] == 0);                         // Division should be exact
-
-// W2 = W2/y + W3
-
-    for (j = 0; j < 2 * kd + 3; j++)
-	W2[j] = W2[j + 1] ^ W3[j];
-    W2[j] = W3[j];		// Size(W2) := 2*kd + 4
-
-// W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
-
-    for (j = 0, s = 0; j < 3; j++) {
-	s ^= W2[j] ^ W4[j];
-	W2[j] = s;		// first 3 iterations special
-    }
-    for (; j < 2 * r; j++) {
-	s ^= W2[j] ^ W4[j] ^ W4[j - 3];	// next 2r-3 are usual case
-	W2[j] = s;
-    }
-
-    for (; j < 2 * r + 3; j++) {
-	s ^= W2[j] ^ W4[j - 3];	// next 3 are special
-	W2[j] = s;
-    }
-
-    for (; j < 2 * kd + 4; j++) {
-	s ^= W2[j];		// last (k-r-d) == 0 or 1
-	W2[j] = s;		// Size(W2) = 2*kd + 3
-    }
-
-// ASSERT (s == 0);                             // Division should be exact
-
-// W1 += W0 == c1 + c2 + c3 + c4
-// W3 += W1 == c3*y*(1+y)
-
-    for (j = 0; j < 2 * k; j++) {
-	s = W0[j] ^ W1[j];
-	W1[j] = s;		// Size(W0) = Size(W1) = 2*k
-	W3[j] ^= s;		// Size(W3) = 2*kd + 4 > 2*k
-    }
-
-// ASSERT (W3[0] == 0);                         // Next division exact
-
-// W3 = W3/(y + y^2) == c3
-
-    for (j = 0, s = 0; j < 2 * kd + 3; j++) {
-	s ^= W3[j + 1];
-	W3[j] = s;
-    }
-    W3[j] = 0;
-// ASSERT (s == 0);                             // Division exact
-    // Size(W3) := 2*kd + 2
-
-// W1 += W2 + W4 == c1                          // Size(W4) == 2*r
-// W2 += W3      == c2                          //  <= Size(W1) == 2*k
-    //  <= Size(W3) == 2*kd + 2
-    //  <  Size(W2) == 2*kd + 4
-    for (j = 0; j < 2 * r; j++) {	// Usual case
-	s = W2[j];
-	W1[j] ^= s ^ W4[j];
-	W2[j] = s ^ W3[j];
-    }
-    for (; j < 2 * k; j++) {	// Next 2*(k-r) iterations
-	s = W2[j];
-	W1[j] ^= s;		// No W4[j] here
-	W2[j] = s ^ W3[j];
-    }
-    for (; j < 2 * kd + 2; j++) {	// Next 2*(1-d) iterations
-	s = W2[j];
-	W1[j] = s;		// Extending size of W1
-	W2[j] = s ^ W3[j];
-    }
-    for (; j < 2 * kd + 4; j++)	// Last 2 iterations
-	W1[j] = W2[j];		// Size(W1) := 2*kd + 4
-    // Size(W2)  = 2*kd + 4
-
-// c = W0 + W1*y + W2*y^2 + W3*y^3 + W4*y^4
-// We already have
-// W0[j] == c[j] for j = 0 .. 2*k-1 because W0 = c, and
-// W2[j] == c[j] for j = 2*k .. 2*k+2*kd+3 because W2 = c + 2*k
-
-    for (j = 0; j < 4 - 2 * d; j++)	// 4 - 2*d words of W2
-	c[j + 4 * k] ^= W4[j];	// overlap the W4 region
-
-    for (; j < 2 * r; j++)	// Copy rest of W4
-	c[j + 4 * k] = W4[j];	// Here c was undefined
-
-    for (j = 0; j < 2 * kd + 4; j++)
-	c[j + k] ^= W1[j];
-
-// ASSERT (2*kd + 2 + 3*k <= 2*n);              // True if n >= 8 so need
-    // GF2X_MUL_TOOMW_THRESHOLD >= 8
-    for (j = 0; j < 2 * kd + 2; j++)
-	c[j + 3 * k] ^= W3[j];
-
-}
-#else
-/*
- * Below this line, experimental code
- * (C) 2007 Richard Brent <trinom@rpbrent.com>
- * This code is released under the GPL 2.0 license, or any later version.
- *
- * Based on Marco Bodrato's mul-tc3.c but with full-word aligned
- * operations to reduce overheads.
- *
- * Reference: http://bodrato.it/papers/#WAIFI2007
- *
- * "Towards Optimal Toom-Cook Multiplication for Univariate and
- * Multivariate Polynomials in Characteristic 2 and 0." by Marco
- * BODRATO; in C.Carlet and B.Sunar, editors, "WAIFI'07 proceedings",
- * LNCS 4547, pp. 119-136. Springer, Madrid, Spain, June 21-22, 2007.
- */
-
-#if (GF2X_MUL_TOOMW_THRESHOLD < 8)
-#error "GF2X_MUL_TOOMW_THRESHOLD should be at least 8"
-#endif
-
-/*
-  c must have space for 2n words and should not overlap the inputs.
-  stk must have space for sp(n) = gf2x_toomspace(n) words
-
-    sp(n) = (n lt 8) ? KarMem(n) : 8*(ceil(n/3) + 2) + sp(floor(n/3) + 2)
-
-  and  KarMem(7) = 21 is the space required by KarMul.
-
-  A simpler bound on the memory required is 5*n + 29 (equality at n = 25):
-
-  * this is true for n < 8 since KarMulMem(n) = 3*ceil(n/2) +
-    KarMulMem(ceil(n/2)), which gives KarMulMem(2)=3, KarMulMem(3)=9,
-    KarMulMem(4)=9, KarMulMem(5)=18, KarMulMem(6)=18, KarMulMem(7)=21.
-    This is always <= 5*n+29.
-    * for n >= 8:
-      sp(n) <= 8*(ceil(n/3) + 2) + sp(floor(n/3) + 2)
-            <= 8*(ceil(n/3) + 2) + 5*(floor(n/3) + 2) + 29 [induction]
-            <= 8 * (n/3 + 2/3 + 2) + 5 * (n/3 + 2) + 29
-            <= 13/3 * n + 94/3 + 29
-            = 5 * n + 29 - (2*n-94)/3
-
-      We first check by exhaustive search that for 8 <= n < 47 we have
-      sp(n) <= 5*n+29, and it follows by induction for n >= 47.
+  where ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
 */
 
 
@@ -1203,7 +954,6 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   long r = n - 2*k;			// size of a2, b2
   long d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
   long kd = k - d;
-  long k2 = 2*(k+2);			// Size of 4 temporary arrays
 
   /* k = ceil(n/3), kd = floor(n/3) */
 
@@ -1217,11 +967,14 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   unsigned long *W0 = c;			// Overlap W0 (size 2*k) with c
   unsigned long *W1 = stk;
   unsigned long *W2 = c + 2*k;		// Overlap W2 with c + 2*k ...
-  unsigned long *W3 = W1 + k2;
-  unsigned long *W4 = W3 + k2;		// But not W4 as W2 too large
-  unsigned long *W5 = W4 + k2;		// W5 is synonymous with W3 in
+  unsigned long *W3 = W1 + 2*k;		// Size 2*k+4, but
+  unsigned long *T4 = W3 + 2*k + 3;	// T4 overwrites parts of W3...
+  unsigned long *W4 = W2 + 2*k;		// W4 overwrites parts of W2...
+  unsigned long *W5 = W2 + k + 2;	// W5 is synonymous with W3 in
                                         // Bodrato's mul-tc3.c
-  stk += 4*k2;	  			// 4 temporaries of size k2
+  /* For W5 we need a size of kd+2, so we need that 2*k + k+2 + kd+2 <= 2*n = 2(2k+r)
+   * i.e. 4-d <= 2r, n >= 8. */
+  stk += 5*k + 5;			// temporaries of size 2k (W1), 2k+3 (W3) and k+2 (T4)
 
   long j;
   unsigned long s;
@@ -1244,13 +997,13 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // Evaluation phase				   Size is (max) size in words
 
 // W0 = a1*y + a2*y^2 == A(y) - a0 == A(1+y) - A(1)
-// W4 = b1*y + b2*y^2 == B(y) - b0 == B(1+y) - B(1)
+// T4 = b1*y + b2*y^2 == B(y) - b0 == B(1+y) - B(1)
 // W5 = a0 + a1 + a2 == A(1)
 // W2 = b0 + b1 + b2 == B(1)
 
-  W0[0] = W4[0] = 0;
+// W0[0] and T4[0] will be set later.
   W0[1] = a1[0];
-  W4[1] = b1[0];				// No a2, b2 here
+  T4[1] = b1[0];				// No a2, b2 here
   W5[0] = a0[0] ^ a1[0] ^ a2[0];
   W2[0] = b0[0] ^ b1[0] ^ b2[0];
   W5[1] = a0[1] ^ a1[1] ^ a2[1];
@@ -1258,7 +1011,7 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   for (j = 2; j < r; j++)			// Next r-1 iterations
     {						// This is the usual case
     W0[j] = a1[j-1] ^ a2[j-2];		// Size(a1) = Size(b1) = k
-    W4[j] = b1[j-1] ^ b2[j-2];
+    T4[j] = b1[j-1] ^ b2[j-2];
     W5[j] = a0[j] ^ a1[j] ^ a2[j];		// Size(a2) = Size(b2) = r
     W2[j] = b0[j] ^ b1[j] ^ b2[j];
     }
@@ -1266,43 +1019,42 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
   for (; j < k; j++)
     {
     W0[j] = a1[j-1] ^ a2[j-2];
-    W4[j] = b1[j-1] ^ b2[j-2];
+    T4[j] = b1[j-1] ^ b2[j-2];
     W5[j] = a0[j] ^ a1[j];
     W2[j] = b0[j] ^ b1[j];
     }
   W0[k] = a1[k-1] ^ ((k-2 < r) ? a2[k-2] : 0);
-  W4[k] = b1[k-1] ^ ((k-2 < r) ? b2[k-2] : 0);
+  T4[k] = b1[k-1] ^ ((k-2 < r) ? b2[k-2] : 0);
   W0[k+1] = (k-1 < r) ? a2[k-1] : 0;
-  W4[k+1] = (k-1 < r) ? b2[k-1] : 0;
+  T4[k+1] = (k-1 < r) ? b2[k-1] : 0;
 
 // Recursive calls mixed with further evaluation
 // There are 5 recursive calls with sizes at most k+2.
-// Thus it is necessary that n > 4 (but we assume that
-// Karatsuba's method or some other method will be used
-// for very small n, say n < GF2X_MUL_TOOMW_THRESHOLD).
 
 // W1 = W2 * W5	== C(1)
 
   gf2x_mul_toom (W1, W2, W5, k, stk);			// Size(W1) := 2*k
 
 // W5 += W0 == A(1+y)				// Size(W5) < Size(W0)
-// W2 += W4 == B(1+y)				// Size(W2) < Size(W4)
+// W2 += T4 == B(1+y)				// Size(W2) < Size(T4)
 // W0 += a0 == A(y)				// Size(W0) > Size(a0)
-// W4 += b0 == B(y)				// Size(W4) > Size(b0)
+// T4 += b0 == B(y)				// Size(T4) > Size(b0)
 
-  for (j = 0; j < k; j++)			// First k iterations
+// W0[0] and T4[0] has not a value, yet, i.e. their value is zero.
+// We may set W0[0] = a0[0] and T4[0] = b0[0], we will do it later
+  for (j = 1; j < k; j++)			// First k-1 iterations
     {
     unsigned long u, v;
     W5[j] ^= (u = W0[j]);
-    W2[j] ^= (v = W4[j]);
+    W2[j] ^= (v = T4[j]);
     W0[j]  = u ^ a0[j];
-    W4[j]  = v ^ b0[j];
+    T4[j]  = v ^ b0[j];
     }
 
   for (; j < kd+2; j++)				// Last 2-d iterations
     {
     W5[j] = W0[j];				// Size(W5) := kd+2
-    W2[j] = W4[j];				// Size(W2) := kd+2
+    W2[j] = T4[j];				// Size(W2) := kd+2
     }
 
 // W3 = W2 * W5 == C(1+y)
@@ -1310,18 +1062,27 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // Output argument in recursive call must differ from inputs.
 // That is why we need both W3 and W5.
 
-// ASSERT ((kd+2) <= (n/3 + 2));		// Explaining the space bound
-
   gf2x_mul_toom (W3, W2, W5, kd+2, stk);			// Size(W3) := 2*kd + 4
+  // When k==r, kd==k and {W3, 2*k+4} overwrites T4[0], but...
 
-// W2 = W0 * W4 == C(y)
+// W0[0] and T4[0] has not a value, yet.
+  W0[0] = a0[0];
+  T4[0] = b0[0]; // overwrites W3[2*k+3] ... which is never used.
+// W2 = W0 * T4 == C(y)/y
 
-  gf2x_mul_toom (W2, W0, W4, kd+2, stk);			// Size(W2) := 2*kd + 4
+  gf2x_mul_toom (--W2, W0, T4, kd+2, stk);			// Size(W2) := 2*kd + 4
+// The next multiplication overwrites W2[0] which is equal to W0[0],
+// so it's not needed.
+// W4 overwrites W2[2*k+1] and above, it doesn't matter.
+// We will actually use 2k values of W2, from W2[1] to W2[2*k]. 
+  ASSERT_DBG ((((a0[0] & b0[0]) ^ (s = W2[0])) & 1) == 0);
 
 // W0 = a0 * b0 == c0 == C(0/1) == C(0)
 
   gf2x_mul_toom (W0, a0, b0, k, stk);			// Size(W0) := 2*k
 						// so c[0..(2k-1)] defined
+  ASSERT_DBG (s == W0[0]);
+
 // W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
 
   gf2x_mul_toom (W4, a2, b2, r, stk);			// Size(W4) := 2*r
@@ -1331,25 +1092,38 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
 // W3 += W2 == c1 + c2 + c3*(1 + y + y^2) + c4
 // W2 += W0 == C(y) + C(0)
 
-  for (j = 0; j < 2*k; j++)
+//  W2[0] was overwritten, but W0[0] has the same value
+  W3[0] ^= W0[0];
+
+  for (long j = 1; j < 2*k; j++)
     {						// First 2*k iterations
+    unsigned long s;
     s = W2[j];
     W3[j] ^= s;					// Size(W0) = 2*k
     W2[j]  = s ^ W0[j];				// other sizes 2*kd + 4
     }
 
-  for (; j < 2*kd+4; j++)
-    W3[j] ^= W2[j];				// Last 4 - 2*d iterations
+// After the computation, W3 = c1 + c2 + c3*(1 + y + y^2) + c4
+// Each c_ is 2k, at most, multiplication by y^2 gives +2.
+// But only the first 2k+1 will be used below, we don't need to
+// compute more than this.
 
-// ASSERT (W2[0] == 0);				// Division should be exact
+    W3[2*k] ^= W2[2*k];				// Last iteration
+    ASSERT_DBG((k <= r + 1) || W3[2*k] == 0);	// Size(W3) == k+r+2
 
 // W2 = W2/y + W3
+// the product W2 was computed in --W2. here we compute W2/y:
+    ++W2;
 
-  for (j = 0; j < 2*kd + 3; j++)
-    W2[j] = W2[j+1] ^ W3[j];
-  W2[j] = W3[j];				// Size(W2) := 2*kd + 4
+// The result is W2 + W3 == (c2 + c3)*(1 + y) + c4*(1 + y^3)
+// The size of the result is 2*kd+3, but the next division
+// uses only the initial 2k, so we don't need to compute the tail.
+
+  for (long j = 0; j < 2*k; j++)
+    W2[j] ^= W3[j];
 
 // W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
+// size of the result W2 is 2k, and we compute and use 2k values.
 
   for (j = 0, s = 0; j < 3; j++)
     {
@@ -1362,96 +1136,358 @@ void gf2x_mul_tc3w (unsigned long *c, const unsigned long *a, const unsigned lon
     W2[j] = s;
     }
 
-  for (; j < 2*r+3; j++)
+  if (j < 2*k)			// Needed size is 2k, was 2r enough?
+    {
+      do
     {
     s ^= W2[j] ^ W4[j-3];			// next 3 are special
     W2[j] = s;
-    }
+    } while  (++j < 2*r+2);			// this loop computes 2
 
-  for (; j < 2*kd+4; j++)
-    {
-    s ^= W2[j]; 				// last (k-r-d) == 0 or 1
-    W2[j] = s;					// Size(W2) = 2*kd + 3
+      if (j < 2*k)
+	{
+	  s ^= W2[j] ^ W4[j-3];			// last special
+	  W2[j] = s;
+	  s ^= W2[++j];				// last (k-r-d) == 0 or 1
+	  W2[j] = s;				// Size(W2) = 2*k
+	}
+      //    ASSERT (j + 1 == 2*k);
     }
-
-// ASSERT (s == 0);				// Division should be exact
 
 // W1 += W0 == c1 + c2 + c3 + c4
 // W3 += W1 == c3*y*(1+y)
 
   for (long j = 0; j < 2*k; j++)
     {
+    unsigned long s;
     s = W0[j] ^ W1[j];
     W1[j] = s;					// Size(W0) = Size(W1) = 2*k
     W3[j] ^= s;					// Size(W3) = 2*kd + 4 > 2*k
     }
 
-// ASSERT (W3[0] == 0);				// Next division exact
+    ASSERT_DBG(W3[0] == 0);		// Next division exact
 
 // W3 = W3/(y + y^2) == c3
+// Size of the result is k+r, but we compute 2k, and use 2k+1
 
-  for (j = 0, s = 0; j < 2*kd + 3; j++)
+  s = 0;
+  for (long j = 0; j < 2*k; j++)
     {
     s ^= W3[j+1];
     W3[j] = s;
     }
-  W3[j] = 0;
-// ASSERT (s == 0);				// Division exact
-			  			// Size(W3) := 2*kd + 2
+
+  ASSERT_DBG((k == r) || W3[2*k-1] == 0);	// Size(W3) == k+r
+  ASSERT_DBG((k <= r + 1) || W3[2*k-2] == 0);	// Size(W3) == k+r
 
 // W1 += W2 + W4 == c1				// Size(W4) == 2*r
-// W2 += W3      == c2				//  <= Size(W1) == 2*k
-						//  <= Size(W3) == 2*kd + 2
-						//  <  Size(W2) == 2*kd + 4
-  for (j = 0; j < 2*r; j++)
-    {						// Usual case
-    s = W2[j];
-    W1[j] ^= s ^ W4[j];
-    W2[j]  = s ^ W3[j];
-    }
-  for (; j < 2*k; j++)
-    {						// Next 2*(k-r) iterations
-    s = W2[j];
-    W1[j] ^= s;					// No W4[j] here
-    W2[j]  = s ^ W3[j];
-    }
-  for (; j < 2*kd + 2; j++)
-    {						// Next 2*(1-d) iterations
-    s = W2[j];
-    W1[j] = s;					// Extending size of W1
-    W2[j] = s ^ W3[j];
-    }
-  for (; j < 2*kd + 4; j++)			// Last 2 iterations
-    W1[j] = W2[j];				// Size(W1) := 2*kd + 4
-    						// Size(W2)  = 2*kd + 4
+// W2 += W3      == c2				//  <= Size(W3) == k+r
+						//  <= Size(W1) == 2*k
+						//  == Size(W2)
 
+// Next step would be
 // c = W0 + W1*y + W2*y^2 + W3*y^3 + W4*y^4
+// Then we observe that we have to compute (W1+W2*y)+(W2+W3*y)+W4
+// That's why we mix the two steps.
 // We already have
 // W0[j] == c[j] for j = 0 .. 2*k-1 because W0 = c, and
-// W2[j] == c[j] for j = 2*k .. 2*k+2*kd+3 because W2 = c + 2*k
+// W2[j-2k] == c[j] for j = 2*k .. 4*k-1 because W2 = c + 2*k
+// W4[j-4k] == c[j] for j = 4*k .. 4*k+2*r-1 because W4 = c + 4*k
 
-  for (j = 0; j < 4 - 2*d; j++)			// 4 - 2*d words of W2
-    c[j+4*k] ^= W4[j];    			// overlap the W4 region
-
-  for (; j < 2*r; j++)				// Copy rest of W4
-    c[j+4*k] = W4[j];    			// Here c was undefined
-
-  for (long j = 0; j < 2*kd + 4; j++)
-    c[j+k]   ^= W1[j];
-
-// ASSERT (2*kd + 2 + 3*k <= 2*n);		// True if n >= 8 so need
-						// GF2X_MUL_TOOMW_THRESHOLD >= 8
-  for (long j = 0; j < 2*kd + 2; j++)
-    c[j+3*k] ^= W3[j];
-
+    // Use the same final steps used by the other functions
+    gf2x_mul_tc3_final_steps (c, W1, k, 2*r);
 }
-#endif
+
+/*
+ * Function gf2x_mul_tc3h
+ * (C) 2024 Marco Bodrato
+ * Based on Richard Brent's mul_tc3w
+ * This code is released under the GPL 3.0 license, or any later version.
+ *
+ * Based on Marco Bodrato's mul-tc3.c but with half-word aligned
+ * operations for a compromise, between overhead reduction, and
+ * size growth of operands for the recursive calls.
+ *
+ * Reference: http://bodrato.it/papers/#WAIFI2007
+ *
+ * "Towards Optimal Toom-Cook Multiplication for Univariate and
+ * Multivariate Polynomials in Characteristic 2 and 0." by Marco
+ * BODRATO; in C.Carlet and B.Sunar, editors, "WAIFI'07 proceedings",
+ * LNCS 4547, pp. 119-136. Springer, Madrid, Spain, June 21-22, 2007.
+ */
+
+/*
+  c must have space for 2n words and should not overlap the inputs.
+  stk must have space for sp(n) words where
+
+    sp(n) = (n lt 8) ? KarMem(n) : 5*ceil(n/3) + 3 + ToomMem(ceil(n/3) + 1)
+
+  and ToomMem(n) is the maximum space needed for the Toom-Cook routines
+  KarMul, Toom3*Mul, Toom4Mul.
+*/
+
+#define MASK_HI ((~ (unsigned long) 0) << (GF2X_WORDSIZE >> 1))
+void gf2x_mul_tc3h(unsigned long * c, const unsigned long * a, const unsigned long * b,
+	      long n, unsigned long * stk)
+{
+    long k = (n + 2) / 3;	// size of a0, a1, b0, b1
+    long r = n - 2 * k;		// size of a2, b2
+
+    const unsigned long *a0 = a;	// Aliases for three parts of a
+    const unsigned long *a1 = a + k;
+    const unsigned long *a2 = a + 2 * k;
+    const unsigned long *b0 = b;	// Ditto for b
+    const unsigned long *b1 = b + k;
+    const unsigned long *b2 = b + 2 * k;
+
+    long k2 = 2 * (k + 1);	// Size of temporary arrays
+
+    unsigned long cy;			// Save overlapping of W2 and W4
+    unsigned long *W0 = c;		// Overlap W0 (size 2*k) with c
+    unsigned long *W1 = stk;
+    unsigned long *W2 = c + 2 * k;	// Overlap W2 with c + 2*k ...
+    unsigned long *W3 = W1 + 2*k;
+    unsigned long *T4 = W3 + k2;
+    unsigned long *W4 = c + 4 * k;	// Overlap W4 with c + 4*k ...
+    unsigned long *W5 = W2 + k + 1 + (1^k&1);	// W5 is synonymous with W3 in
+    // Bodrato's mul-tc3.c, here it is the high half of {W2, k2}.
+    // + (1^k&1) is there to preserve parity in alignment, is it worth doing?
+    /* For W5 we need a size of k+1, so we need that 2*k + k+2 + k+1 <= 2*n = 2(2k+r)
+     * i.e. 3 < 2r; n >= 8 is OK.
+     * Later in the code we also assume k < 2r, n >= 8 is OK. */
+    ASSERT_DBG (3 <= 2 * r);
+
+    stk += 5*k + 3;			// k2 (W3), 2k (W1), k+1 (T4)
+
+    ASSERT_DBG (stk == T4 + k+1);
+    long j;
+    unsigned long s;
+
+// In the comments y = x**w where w = wordlength/2 = NTL_BITS_PER_LONG/2
+// y can be thought of as a w-bit shift operator.
+// Bodrato's code corresponds to w = 1, which minimises the size of
+// the arguments in the recursive calls, but requires a lot of fiddly
+// bit-operations.  By choosing w = 16 or 32 we simplify the coding
+// and obtain opportunities for loop optimisation. Both methods have
+// the same asymptotic complexity O(n**(ln(5)/ln(3))) = O(n**1.464).
+
+// We try to combine loops as far as possible to reduce overheads and memory
+// references. This often means splitting a loop into the "usual" case and
+// "special" cases at the start or end, due to different size arrays etc.
+
+// In the comments " + " means addition in GF(2) and " ^ " means
+// exponentiation.
+
+// Evaluation phase                                Size is (max) size in words
+
+// W0 = a1*y + a2*y^2 == A(y) - a0 == A(1+y) - A(1)
+// T4 = b1*y + b2*y^2 == B(y) - b0 == B(1+y) - B(1)
+// W5 = a0 + a1 + a2 == A(1)
+// W2 = b0 + b1 + b2 == B(1)
+
+    W0[0] = a1[0] << (GF2X_WORDSIZE >> 1);
+    for (j = 0; j < r; j++)	// Next r-1 iterations
+    {				// This is the usual case
+	W0[j + 1] = a2[j] ^
+	  (a1[j] >> (GF2X_WORDSIZE >> 1)) ^ (a1[j+1] << (GF2X_WORDSIZE >> 1));
+	// Size(a1) = Size(b1) = k
+	W5[j] = a0[j] ^ a1[j] ^ a2[j];	// Size(a2) = Size(b2) = r
+    }
+    for (; j < k; j++)		// Last iterations for W5, W2
+    {
+	W0[j + 1] =
+	  (a1[j] >> (GF2X_WORDSIZE >> 1)) ^ (a1[j+1] << (GF2X_WORDSIZE >> 1));
+	// Size(a1) = Size(b1) = k
+	W5[j] = a0[j] ^ a1[j];	// Size(W5) := k
+    }
+    W0[k] ^= a1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
+    ASSERT_DBG (k == r || W0[k] >> (GF2X_WORDSIZE >> 1) == 0);
+
+    T4[0] = b1[0] << (GF2X_WORDSIZE >> 1);
+    for (j = 0; j < r; j++)	// Next r-1 iterations
+    {				// This is the usual case
+	// Size(a1) = Size(b1) = k
+	T4[j + 1] = b2[j] ^
+	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
+	W2[j] = b0[j] ^ b1[j] ^ b2[j];
+    }
+    for (; j < k; j++)		// Last iterations for W5, W2
+    {
+	// Size(a1) = Size(b1) = k
+	T4[j + 1] =
+	  (b1[j] >> (GF2X_WORDSIZE >> 1)) ^ (b1[j+1] << (GF2X_WORDSIZE >> 1));
+	W2[j] = b0[j] ^ b1[j];	// Size(W2) := k;
+    }
+    T4[k] ^= b1[k] << (GF2X_WORDSIZE >> 1);	// In case r == k
+    ASSERT_DBG (k == r || T4[k] >> (GF2X_WORDSIZE >> 1) == 0);
+
+// Recursive calls mixed with further evaluation
+// There are 5 recursive calls with sizes at most k+1.
+
+// W1 = W2 * W5 == C(1)
+
+    gf2x_mul_toom(W1, W2, W5, k, stk);	// Size(W1) := 2*k
+
+// W5 += W0 == A(1+y)                           // Size(W5) < Size(W0)
+// W2 += T4 == B(1+y)                           // Size(W2) < Size(T4)
+// W0 += a0 == A(y)                             // Size(W0) > Size(a0)
+// T4 += b0 == B(y)                             // Size(T4) > Size(b0)
+
+    ASSERT_DBG (W0[0] << (GF2X_WORDSIZE >> 1) == 0);
+    for (long j = 0; j < k; j++)	// First k iterations
+    {
+	W5[j] ^= W0[j];
+	W0[j] ^= a0[j];
+    }
+    // Last iteration
+    W5[k] = W0[k];		// Size(W5) := k+1
+
+    ASSERT_DBG (T4[0] << (GF2X_WORDSIZE >> 1) == 0);
+    for (long j = 0; j < k; j++)	// First k iterations
+    {
+	W2[j] ^= T4[j];
+	T4[j] ^= b0[j];
+    }
+    // Last iteration
+    W2[k] = T4[k];		// Size(W2) := k+1
+
+// W3 = W2 * W5 == C(1+y)
+
+// Output argument in recursive call must differ from inputs.
+// That is why we need both W3 and W5.
+
+    gf2x_mul_toom(W3, W2, W5, k + 1, stk);	// Size(W3) := 2*k + 2
+    ASSERT_DBG (k == r || W3[2*k+1] == 0);
+
+// W2 = W0 * T4 == C(y)
+
+    ASSERT_DBG ((a0[0] ^ W0[0]) << (GF2X_WORDSIZE >> 1) == 0);
+    ASSERT_DBG (W0[0] == (a0[0] ^ (a1[0] << (GF2X_WORDSIZE >> 1))));
+    gf2x_mul_toom(W2, W0, T4, k + 1, stk);	// Size(W2) := 2*k + 2
+    ASSERT_DBG (k == r || W2[2*k+1] == 0);
+
+// W0 = a0 * b0 == c0 == C(0/1) == C(0)
+
+    gf2x_mul_toom(W0, a0, b0, k, stk);	// Size(W0) := 2*k
+    ASSERT_DBG ((W2[0] ^ W0[0]) << (GF2X_WORDSIZE >> 1) == 0);
+    // so c[0..(2k-1)] defined
+// W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
+
+    cy = W4[0]; /* Save W2[2*k] before overwriting it... */
+    gf2x_mul_toom(W4, a2, b2, r, stk);	// Size(W4) := 2*r
+
+// Interpolation phase
+
+// W3 += W2 == c1 + c2 + c3*(1 + y + y^2) + c4
+// W2 += W0 == C(y) + C(0)
+
+    for (long j = 0; j < 2 * k; j++) {	// First 2*k iterations
+	unsigned long s = W2[j];
+	W3[j] ^= s;		// Size(W0) = 2*k
+	W2[j] = s ^ W0[j];	// other sizes 2*kd + 4
+    }
+    /* the value of W2[2*k] was saved in cy */
+    W3[2*k] ^= cy;		// Last 1 iteration
+    ASSERT_DBG (k == r || W3[2*k] == 0);
+
+    ASSERT_DBG (W2[0] << (GF2X_WORDSIZE >> 1) == 0);// Division should be exact
+
+// W2 = W2/y + W3
+
+    for (j = 0; j < 2 * k - 1; j++)
+      W2[j] = (W2[j + 1] << (GF2X_WORDSIZE >> 1)) ^ (W2[j] >> (GF2X_WORDSIZE >> 1)) ^ W3[j];
+    W2[j] = (cy << (GF2X_WORDSIZE >> 1)) ^ (W2[j] >> (GF2X_WORDSIZE >> 1)) ^ W3[j];
+
+// W2 = (W2 + W4*(1+y^3))/(1+y) == c2 + c3
+
+    s = W2[0] ^ W4[0];		// first 2 iterations special
+    W2[0] = s ^= s << (GF2X_WORDSIZE >> 1);
+    s = W2[1] ^ W4[1] ^ (s >> (GF2X_WORDSIZE >> 1));
+    W2[1] = s ^= (s ^ W4[0]) << (GF2X_WORDSIZE >> 1);
+    s ^= W4[0];		// s ^ W4[j - 2] inside the loop.
+    for (j = 2; j < 2 * r; j++) {	// next 2r-2 are usual case
+      /* s = W2[j] ^ W4[j] ^ ((s ^ W4[j - 2]) >> (GF2X_WORDSIZE >> 1)); */
+      /* W2[j] = s ^= (s ^ W4[j - 1]) << (GF2X_WORDSIZE >> 1); */
+      unsigned long t = W2[j] ^ W4[j];
+      s = (s >> (GF2X_WORDSIZE >> 1)) ^ (s & MASK_HI) ^ t ^
+	((t ^ W4[j - 1]) << (GF2X_WORDSIZE >> 1));
+      W2[j] = s;
+      s ^= W4[j - 1];
+    }
+
+  if (j < 2*k)			// Needed size is 2k, was 2r enough?
+    {	// 2 more iterations special
+      s = W2[j] ^ (s >> (GF2X_WORDSIZE >> 1));
+      W2[j] = s ^= (s ^ W4[j - 1]) << (GF2X_WORDSIZE >> 1);
+      ++j;
+      s = W2[j] ^ ((s ^ W4[j - 2]) >> (GF2X_WORDSIZE >> 1));
+      W2[j] = s ^= s << (GF2X_WORDSIZE >> 1);
+
+      for ( ; ++j < 2*k; )
+	{			// last 2
+	  s = W2[j] ^ (s >> (GF2X_WORDSIZE >> 1));
+	  W2[j] = s ^= s << (GF2X_WORDSIZE >> 1);
+	}
+    }
+  ASSERT_DBG (j == 2*k);
+
+// W1 += W0 == c1 + c2 + c3 + c4
+// W3 += W1 == c3*y*(1+y)
+
+    for (long j = 0; j < 2 * k; j++)
+      {
+	unsigned long s;
+	s = W0[j] ^ W1[j];
+	W1[j] = s;		// Size(W0) = Size(W1) = 2*k
+	W3[j] ^= s;		// Size(W3) = 2*kd + 4 > 2*k
+      }
+    ASSERT_DBG (W3[0] << (GF2X_WORDSIZE >> 1) == 0);
+    ASSERT_DBG (k < r + 2 || W3[2*k-1] == 0);
+
+// W3 = W3/(y + y^2) == c3
+
+    s = W3[0]; /* was s ^ W3[j] in the loop. */
+    for (long j = 0; ++j < 2 * k;)
+      {
+	/* s = (s ^ W3[j]) >> (GF2X_WORDSIZE >> 1); */
+	/* s ^= (s ^ W3[j+1]) << (GF2X_WORDSIZE >> 1); */
+	s = (s >> (GF2X_WORDSIZE >> 1)) ^ (s & MASK_HI) ^ (W3[j] << (GF2X_WORDSIZE >> 1));
+	W3[j-1] = s;
+	s ^= W3[j];
+      }
+    W3[2*k-1] = (s >> (GF2X_WORDSIZE >> 1)) ^ (s & MASK_HI) ^ (W3[2*k] << (GF2X_WORDSIZE >> 1));
+    ASSERT_DBG (k < r + 2 || W3[2*k-2] == 0);
+    ASSERT_DBG (k == r || W3[2*k-1] == 0);
+    ASSERT_DBG ((W3[2*k-1] ^ W3[2*k]) >> (GF2X_WORDSIZE >> 1) == 0);
+
+    // Size(W3) := 2*k (k+r, actually)
+
+// W1 += W2 + W4 == c1				// Size(W4) == 2*r
+// W2 += W3      == c2				//  <= Size(W3) == k+r
+						//  <= Size(W1) == 2*k
+						//  == Size(W2)
+
+    // Use the same final steps used by the other functions
+    gf2x_mul_tc3_final_steps (c, W1, k, 2*r);
+}
 
 #ifdef HAVE_KARAX
 #include <emmintrin.h>
 /* 128-bit variant, copied from gf2x_mul_tc3w, see the comments
    in gf2x_mul_tc3w.
    Assume all parameters are 128-bit aligned.
+
+   stk must have space for 5k'+5 + sp4recursion(k"+2)
+   where k' = ceil(n'/3), and k" = floor(n'/3).
+   But, those n' and k' count the size of __m128i.
+
+   Taking into account the original n in the call to gf2x_mul_tc3x,
+   and the possible stk++ for alignment, the size of unsigned longs,
+   we get the following:
+
+   n' = floor((n+1)/2) <= (n+1)/2;
+   spaceNeeded(n) = 10*ceil(n'/3) + 11 + ToomMem(floor(n'/3)*2+4) <=
+   <= 10*(n/6+1/2) + 11 + ToomMem(n/3+1/3+4)
  */
 static void
 gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
@@ -1467,7 +1503,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   long r = n - 2*k;			// size of a2, b2
   long d = (r < k) ? 1 : 0;		// 1 if r < k, 0 otherwise
   long kd = k - d;
-  long k2 = 2*(k+2);			// Size of 4 temporary arrays
+  long k2 = 2*(k+2);			// Size of W3, and W2
 
   const __m128i *a0 = a;		// Aliases for three parts of a
   const __m128i *a1 = a + k;
@@ -1479,20 +1515,21 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   __m128i *W0 = c;			// Overlap W0 (size 2*k) with c
   __m128i *W1 = stk;
   __m128i *W2 = c + 2*k;		// Overlap W2 with c + 2*k ...
-  __m128i *W3 = W1 + k2;
-  __m128i *W4 = W3 + k2;		// But not W4 as W2 too large
-  __m128i *W5 = W4 + k2;		// W5 is synonymous with W3 in
+  __m128i *W3 = W1 + 2*k;		// Size 2*k+4, but
+  __m128i *T4 = W3 + 2*k + 3;		// T4 overwrites parts of W3...
+  __m128i *W4 = W2 + 2*k;		// W4 overwrites parts of W2...
+  __m128i *W5 = W2 + k + 2;		// W5 is synonymous with W3 in
   					// Bodrato's mul-tc3.c
-  stk += 4*k2;	  			// 4 temporaries of size k2
+  stk += 5*k + 5;			// temporaries of size 2k (W1), 2k+3 (W3) and k+2 (T4)
 
+  ASSERT_DBG (stk == T4 + k + 2);
   long j;
   __m128i s;
 
   // W0[0] = W4[0] = 0;
   __m128i zero = _mm_set_epi32 (0, 0, 0, 0);
-  W0[0] = W4[0] = zero;
   W0[1] = a1[0];
-  W4[1] = b1[0];				// No a2, b2 here
+  T4[1] = b1[0];				// No a2, b2 here
   W5[0] = a0[0] ^ a1[0] ^ a2[0];
   W2[0] = b0[0] ^ b1[0] ^ b2[0];
   W5[1] = a0[1] ^ a1[1] ^ a2[1];
@@ -1500,7 +1537,7 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   for (j = 2; j < r; j++)			// Next r-1 iterations
     {						// This is the usual case
     W0[j] = a1[j-1] ^ a2[j-2];		// Size(a1) = Size(b1) = k
-    W4[j] = b1[j-1] ^ b2[j-2];
+    T4[j] = b1[j-1] ^ b2[j-2];
     W5[j] = a0[j] ^ a1[j] ^ a2[j];		// Size(a2) = Size(b2) = r
     W2[j] = b0[j] ^ b1[j] ^ b2[j];
     }
@@ -1508,56 +1545,73 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
   for (; j < k; j++)
     {
     W0[j] = a1[j-1] ^ a2[j-2];
-    W4[j] = b1[j-1] ^ b2[j-2];
+    T4[j] = b1[j-1] ^ b2[j-2];
     W5[j] = a0[j] ^ a1[j];
     W2[j] = b0[j] ^ b1[j];
     }
   W0[k] = a1[k-1] ^ ((k-2 < r) ? a2[k-2] : zero);
-  W4[k] = b1[k-1] ^ ((k-2 < r) ? b2[k-2] : zero);
+  T4[k] = b1[k-1] ^ ((k-2 < r) ? b2[k-2] : zero);
   W0[k+1] = (k-1 < r) ? a2[k-1] : zero;
-  W4[k+1] = (k-1 < r) ? b2[k-1] : zero;
+  T4[k+1] = (k-1 < r) ? b2[k-1] : zero;
 
   gf2x_mul_toom ((unsigned long*) W1, (unsigned long*) W2,
                  (unsigned long*) W5, 2 * k, (unsigned long*) stk);
 
-  for (j = 0; j < k; j++)			// First k iterations
+// W0[0] and T4[0] has not a value, yet, i.e. their value is zero.
+// We may set W0[0] = a0[0] and T4[0] = b0[0], we will do it later
+  for (j = 1; j < k; j++)			// First k-1 iterations
     {
       W5[j] ^= W0[j];
-      W2[j] ^= W4[j];
+      W2[j] ^= T4[j];
       W0[j] ^= a0[j];
-      W4[j] ^= b0[j];
+      T4[j] ^= b0[j];
     }
 
   for (; j < kd+2; j++)				// Last 2-d iterations
     {
-      W5[j] = W0[j];				// Size(W5) := kd+2
-      W2[j] = W4[j];				// Size(W2) := kd+2
+    W5[j] = W0[j];				// Size(W5) := kd+2
+    W2[j] = T4[j];				// Size(W2) := kd+2
     }
 
   gf2x_mul_toom ((unsigned long*) W3, (unsigned long*) W2,
           (unsigned long*) W5, 2 * (kd + 2), (unsigned long*) stk);
+  // When k==r, kd==k and {W3, 2*k+4} overwrites T4[0], but...
 
-  gf2x_mul_toom ((unsigned long*) W2, (unsigned long*) W0,
-          (unsigned long*) W4, 2 * (kd + 2), (unsigned long*) stk);
+// W0[0] and T4[0] has not a value, yet.
+  W0[0] = a0[0];
+  T4[0] = b0[0]; // overwrites W3[2*k+2] ... which is never used.
+// W2 = W0 * T4 == C(y)/y
+
+  gf2x_mul_toom ((unsigned long*) --W2, (unsigned long*) W0,
+          (unsigned long*) T4, 2 * (kd + 2), (unsigned long*) stk);
+
+// W0 = a0 * b0 == c0 == C(0/1) == C(0)
 
   gf2x_mul_toom ((unsigned long*) W0, (unsigned long*) a0,
           (unsigned long*) b0, 2 * k, (unsigned long*) stk);
 
+// W4 = a2 * b2 == c4 == C(1/0) == C(infinity)
+
   gf2x_mul_toom ((unsigned long*) W4, (unsigned long*) a2,
           (unsigned long*) b2, 2 * r, (unsigned long*) stk);
 
-  for (j = 0; j < 2*k; j++)
+//  W2[0] was overwritten, but W0[0] has the same value
+  W3[0] ^= W0[0];
+
+  for (long j = 1; j < 2*k; j++)
     {						// First 2*k iterations
       W3[j] ^= W2[j];					// Size(W0) = 2*k
       W2[j] ^= W0[j];				// other sizes 2*kd + 4
     }
 
-  for (; j < 2*kd+4; j++)
-    W3[j] ^= W2[j];				// Last 4 - 2*d iterations
+    W3[2*k] ^= W2[2*k];				// Last iteration
 
-  for (j = 0; j < 2*kd + 3; j++)
-    W2[j] = W2[j+1] ^ W3[j];
-  W2[j] = W3[j];				// Size(W2) := 2*kd + 4
+// W2 = W2/y + W3
+// the product W2 was computed in --W2. here we compute W2/y:
+    ++W2;
+
+  for (long j = 0; j < 2*k; j++)
+    W2[j] ^= W3[j];
 
   for (j = 0, s = zero; j < 3; j++)
     {
@@ -1570,16 +1624,22 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     W2[j] = s;
     }
 
-  for (; j < 2*r+3; j++)
+  if (j < 2*k)			// Needed size is 2k, was 2r enough?
+    {
+      do
     {
     s ^= W2[j] ^ W4[j-3];			// next 3 are special
     W2[j] = s;
-    }
+    } while  (++j < 2*r+2);			// this loop computes 2
 
-  for (; j < 2*kd+4; j++)
-    {
-    s ^= W2[j]; 				// last (k-r-d) == 0 or 1
-    W2[j] = s;					// Size(W2) = 2*kd + 3
+      if (j < 2*k)
+	{
+	  s ^= W2[j] ^ W4[j-3];			// last special
+	  W2[j] = s;
+	  s ^= W2[++j];				// last (k-r-d) == 0 or 1
+	  W2[j] = s;				// Size(W2) = 2*k
+	}
+      //    ASSERT (j + 1 == 2*k);
     }
 
   for (long j = 0; j < 2*k; j++)
@@ -1589,45 +1649,14 @@ gf2x_mul_tc3x_internal (__m128i *c, const __m128i *a, const __m128i *b,
     W3[j] ^= s;					// Size(W3) = 2*kd + 4 > 2*k
     }
 
-  for (j = 0, s = zero; j < 2*kd + 3; j++)
+  for (j = 0, s = zero; j < 2*k; j++)
     {
     s ^= W3[j+1];
     W3[j] = s;
     }
-  W3[j] = zero;
-						//  <  Size(W2) == 2*kd + 4
-  for (j = 0; j < 2*r; j++)
-    {						// Usual case
-    s = W2[j];
-    W1[j] ^= s ^ W4[j];
-    W2[j]  = s ^ W3[j];
-    }
-  for (; j < 2*k; j++)
-    {						// Next 2*(k-r) iterations
-    s = W2[j];
-    W1[j] ^= s;					// No W4[j] here
-    W2[j]  = s ^ W3[j];
-    }
-  for (; j < 2*kd + 2; j++)
-    {						// Next 2*(1-d) iterations
-    s = W2[j];
-    W1[j] = s;					// Extending size of W1
-    W2[j] = s ^ W3[j];
-    }
-  for (; j < 2*kd + 4; j++)			// Last 2 iterations
-    W1[j] = W2[j];				// Size(W1) := 2*kd + 4
-                                                // Size(W2)  = 2*kd + 4
-  for (j = 0; j < 4 - 2*d; j++)			// 4 - 2*d words of W2
-    c[j+4*k] ^= W4[j];    			// overlap the W4 region
 
-  for (; j < 2*r; j++)				// Copy rest of W4
-    c[j+4*k] = W4[j];    			// Here c was undefined
-
-  for (long j = 0; j < 2*kd + 4; j++)
-    c[j+k] ^= W1[j];
-
-  for (long j = 0; j < 2*kd + 2; j++)
-    c[j+3*k] ^= W3[j];
+    // Use the same final steps used by the other functions
+  gf2x_mul_tc3_final_steps ((unsigned long *)c, (const unsigned long *)W1, 2*k, 4*r);
 }
 
 /* wrapper for gf2x_mul_tc3x_internal */
@@ -1800,45 +1829,6 @@ static unsigned long DivExactD2(unsigned long * c, long n)
     return DivOnePlusX2(c, n);
 }
 
-#if 0
-/* Same as DivExactD2, but with one pass only. However, does not seem to give
-   a significant speedup, thus disabled for now. */
-static unsigned long DivExactD2a(unsigned long * c, long n)
-{
-    unsigned long t, ci;
-
-    t = c[0];
-    t ^= t << 2;
-    t ^= t << 4;
-    t ^= t << 8;
-    t ^= t << 16;
-#if (GF2X_WORDSIZE == 64)
-    t ^= t << 32;
-#elif (GF2X_WORDSIZE != 32)
-#error "GF2X_WORDSIZE should be 32 or 64"
-#endif
-    ci = t;
-    t >>= (GF2X_WORDSIZE - 2);
-    for (long i = 1; i < n; i++) {
-	t ^= c[i];
-	t ^= t << 2;
-	t ^= t << 4;
-	t ^= t << 8;
-	t ^= t << 16;
-#if (GF2X_WORDSIZE == 64)
-	t ^= t << 32;
-#endif
-	/* now t is the result of the division of c[i] by (1+x^2), and
-	   t >> (GF2X_WORDSIZE - 2) the corresponding carry */
-	c[i - 1] = (ci >> 2) | (t << (GF2X_WORDSIZE - 2));
-	ci = t;
-	t >>= (GF2X_WORDSIZE - 2);
-    }
-    c[n - 1] = ci >> 2;
-    return t;
-}
-#endif
-
 /*
 \\ gp-pari check code.
 \\ (C) 2007 Marco Bodrato <optimaltoom@bodrato.it>
@@ -1890,8 +1880,21 @@ W4 = W4 + W2
 W  = W6*Y^6 + W5*Y^5*X + W4*Y^4*X^2+ W3*Y^3*X^3+ W2*Y^2*X^4+ W1*Y*X^5 + W0*X^6
 W == U*V
 
+Requires n >= 30.
+
 Memory Usage: stk must have space for sp(n), where
 sp(n) = 6k+2 + sp(k+1) with k = ceil(n/4).
+
+sp(n) is bounded by 4*n+30:
+* for n < 30, this follows by the memory usage from the tc3* versions
+* for n >= 30:
+  sp(n) = 6*k + 2 + sp(k+1)
+        <= 6*k + 2 + 4*(k+1) + 30 [induction]
+        = 10*k + 36
+        <= 10*(n/4+3/4) + 36      since ceil(n/4) <= (n+3)/4
+        = 5*n/2 + 87/2
+        = 4*n + 30 - (3*n - 27)/2
+        <= 4*n + 30 since n >= 9.
 */
 
 void gf2x_mul_tc4(unsigned long * c, const unsigned long * a, const unsigned long * b,

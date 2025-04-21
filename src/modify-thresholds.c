@@ -253,6 +253,7 @@ void get_toom_thresholds()
      */
     unsigned long t3 = UINT_MAX;
     unsigned long tw = UINT_MAX;
+    unsigned long th = UINT_MAX;
     unsigned long t4 = UINT_MAX;
     unsigned long t4a = UINT_MAX;
 
@@ -273,6 +274,14 @@ void get_toom_thresholds()
 	}
     }
     if (tw == UINT_MAX) { tw = MAX(blim, 8); }
+
+    for (i = BESTMIN + 1; i && i <= blim; i++) {
+	if (best_tab[i - 1] == GF2X_SELECT_TC3H) {
+	    th = i;
+	    break;
+	}
+    }
+    if (th == UINT_MAX) { th = MAX(blim, 8); }
 
     for (i = BESTMIN + 1; i && i <= blim; i++) {
 	if (best_tab[i - 1] == GF2X_SELECT_TC4) {
@@ -311,6 +320,7 @@ void get_toom_thresholds()
 
     set_hash_define_int(replacements + nrepl++, "GF2X_MUL_TOOM_THRESHOLD", t3);
     set_hash_define_int(replacements + nrepl++, "GF2X_MUL_TOOMW_THRESHOLD", tw);
+    set_hash_define_int(replacements + nrepl++, "GF2X_MUL_TOOMH_THRESHOLD", th);
     set_hash_define_int(replacements + nrepl++, "GF2X_MUL_TOOM4_THRESHOLD", t4);
     set_hash_define_int(replacements + nrepl++,
             "GF2X_MUL_TOOM4_ALWAYS_THRESHOLD", t4a);

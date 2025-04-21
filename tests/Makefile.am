@@ -36,16 +36,20 @@ check_addmul_SOURCES=check-addmul.c
 check_addmul_LDADD=$(top_builddir)/libgf2x.la
 
 SYNTHESIZED_TESTS =
-TESTS = check-addmul
+TESTS = check-addmul check-toom
 TEST_EXTENSIONS =
 
 EXTRA_DIST=test-tools.h check-and-bench-common.h
 
 ############# mul checks
 
-check_PROGRAMS += check-mul
+check_PROGRAMS += check-mul check-toom
 check_mul_SOURCES=check-mul.c test-tools.c
+check_toom_SOURCES=check-toom.c
 check_mul_LDADD=$(top_builddir)/libgf2x.la
+# We have to use libgf2x-local here because check-toom uses an unexported
+# symbol gf2x_mul_tc3 ; this one is hidden in the public ABI of libgf2x
+check_toom_LDADD=$(top_builddir)/libgf2x-local.a
 SYNTHESIZED_TESTS += \
         check_1_1_1_819ea234.mul                \
         check_2_2_1_928e7e94.mul                \

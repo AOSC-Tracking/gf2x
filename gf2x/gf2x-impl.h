@@ -45,6 +45,7 @@
 #define	GF2X_SELECT_TC4		3
 #define	GF2X_SELECT_KARAX	4
 #define	GF2X_SELECT_TC3X	5
+#define	GF2X_SELECT_TC3H	6
 
 #define	GF2X_SELECT_UNB_DFLT	0
 #define	GF2X_SELECT_UNB_TC3U	1	/* do not change ! */
@@ -120,6 +121,8 @@ extern void gf2x_mul_tc3x(unsigned long *c, const unsigned long *a, const unsign
 extern void gf2x_mul_tc3(unsigned long *c, const unsigned long *a, const unsigned long *b,
 		 	long n, unsigned long *stk);
 extern void gf2x_mul_tc3w(unsigned long *c, const unsigned long *a, const unsigned long *b,
+		        long n, unsigned long *stk);
+extern void gf2x_mul_tc3h(unsigned long *c, const unsigned long *a, const unsigned long *b,
 		        long n, unsigned long *stk);
 extern void gf2x_mul_tc4(unsigned long *c, const unsigned long *a, const unsigned long *b,
 			long n, unsigned long *stk);

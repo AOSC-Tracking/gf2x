@@ -119,14 +119,14 @@ short gf2x_best_utoom(unsigned long n GF2X_MAYBE_UNUSED)
 */
 
 /*
- The memory sp(n) necessary for Toom3WMul satisfies
- sp(n) <== (n lt 8) ? 19 : 8*(floor(n/3) + 3) + sp(floor(n/3) + 2),
+ The memory sp(n) necessary for Toom3HMul satisfies
+ sp(n) <== (n lt 8) ? 19 : 2*n + 2 + sp(ceil(n/3) + 1),
  sp(7) <= 21.
 
  It is assumed that KarMul is called for n < 8 <= GF2X_MUL_TOOMW_THRESHOLD
  and requires space KarMulMem(n) <= 3*ceil(n/2) + KarMulMem(ceil(n/2)),
- KarMulMem(7) <= 21.  The memory for Toom3Mul and Toom4Mul is no larger
- than that for Toom3WMul. We use here the simpler bound 5*n+29 (cf toom-gpl.c).
+ KarMulMem(7) <= 21.  The memory for Toom3, Toom3W, Toom3X and Toom4 is no larger
+ than that for Toom3H. We use here the conservative bound 4*n+30 (cf toom-gpl.c).
 
  Note: KarMulMem(7) is now 0, but would increase if GF2X_MUL_KARA_THRESHOLD
        were reduced. We have not changed gf2x_ToomSpace as a small overestimate
@@ -147,11 +147,7 @@ long gf2x_toomspace(long n)
       GF2X_MUL_KARA_THRESHOLD : GF2X_MUL_TOOMW_THRESHOLD;
     if (n < low)
 	return 0;
-#ifdef HAVE_KARAX
-    return 5 * n + 30; /* allocate an extra word for 128-bit alignement */
-#else
-    return 5 * n + 29;
-#endif
+    return 4 * n + 30;
 }
 
 /* Returns upper bound on space required by Toom3uMul (c, a, sa, b, stk):
@@ -210,6 +206,9 @@ void gf2x_mul_toom(unsigned long *c, const unsigned long *a,
         return;
     case GF2X_SELECT_TC3W:
 	gf2x_mul_tc3w(c, a, b, n, stk);
+        return;
+    case GF2X_SELECT_TC3H:
+	gf2x_mul_tc3h(c, a, b, n, stk);
         return;
     case GF2X_SELECT_TC4:
 	gf2x_mul_tc4(c, a, b, n, stk);
